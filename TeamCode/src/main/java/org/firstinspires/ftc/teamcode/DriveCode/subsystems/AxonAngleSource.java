@@ -3,7 +3,7 @@ package org.firstinspires.ftc.teamcode.DriveCode.subsystems;
 import com.qualcomm.robotcore.hardware.AnalogInput;
 
 // Turns an Axon feedback wire (0-3.3 V per servo revolution) into a continuous turret angle.
-public class AxonAngleSource implements Turret.AngleSource {
+public class AxonAngleSource implements OldTurret.AngleSource {
 
     public static double GEAR_RATIO = 1.0;  // servo revolutions per turret revolution
     public static double DIRECTION = -1.0;   // flip to -1.0 if the angle counts the wrong way vs. the turret angle

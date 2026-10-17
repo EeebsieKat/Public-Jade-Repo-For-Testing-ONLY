@@ -1,368 +1,265 @@
 package org.firstinspires.ftc.teamcode.DriveCode.subsystems;
 
-import com.acmerobotics.roadrunner.Pose2d;
-import com.qualcomm.hardware.limelightvision.LLResult;
-import com.qualcomm.hardware.limelightvision.LLResultTypes;
-import com.qualcomm.hardware.limelightvision.Limelight3A;
+import com.qualcomm.robotcore.hardware.AnalogInput;
 import com.qualcomm.robotcore.hardware.CRServo;
-import com.qualcomm.robotcore.util.ElapsedTime;
+import com.qualcomm.robotcore.hardware.DcMotorSimple;
+import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.util.Range;
 
-import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
-import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
-import org.firstinspires.ftc.robotcore.external.navigation.Pose3D;
-import org.firstinspires.ftc.robotcore.external.navigation.Position;
-import org.firstinspires.ftc.teamcode.MecanumDrive;
+import org.firstinspires.ftc.robotcore.external.Telemetry;
 
 public class Turret {
 
-    // MODE
-    public enum Mode {MANUAL, HOLD_ANGLE, TRACK}
-
-    public interface AngleSource {
-        double getAngleRads();
+    public enum Mode {
+        MANUAL,
+        HOLD_ANGLE
     }
 
-    // FTC DASHBOARD VARIABLES - just random values for now, we need to tune these!
+    //Hardware
+    public static final String DEFAULT_SERVO_NAME = "servo";
+    public static final String DEFAULT_ENCODER_NAME = "encoder";
+
+    //Mechanical shtuff
     public static double GEAR_RATIO = 1.0;
-    public static double MIN_ANGLE_RAD = Math.toRadians(-150);
-    public static double MAX_ANGLE_RAD = Math.toRadians(150);
+    public static boolean SERVO_REVERSED = false;
+    public static boolean ENCODER_REVERSED = true;
 
-    // SERVO DRIVE
-    public static double SERVO_MAX_RAD_PER_S = 5.0; // servo speed at power 1.0
-    public static double POWER_SIGN = 1.0; // flip to -1.0 if the turret turns the wrong way
-    public static double KP = 2.0; // power per radian of error
+    public static double MIN_ANGLE = -140.0;
+    public static double MAX_ANGLE = 140.0;
+
+    //Controller tuning
+    public static double KP = 0.008;
+    public static double KD = 0.0008;
+    public static double KS = 0.02;
+    public static double KS_TAPER_DEG = 10.0;
+    public static double TOLERANCE_DEG = 2.0;
+    public static double SETTLE_VELOCITY_DEG_PER_SEC = 15.0;
     public static double MAX_POWER = 1.0;
-    public static double MIN_POWER = 0.05;
-    public static double POWER_DEADBAND_RAD = Math.toRadians(1.0);
 
-    public static double MAX_SLEW_RAD_PER_S = 4.0;
-    public static double MANUAL_RATE_RAD_PER_S = 2.0;
+    //Manual mode
+    public static double MANUAL_POWER = 1.0;
+    public static double MANUAL_DEADBAND = 0.05;
+    public static double MANUAL_MIN_ANGLE = -110.0;
+    public static double MANUAL_MAX_ANGLE = 110.0;
+    public static boolean MANUAL_RESPECT_LIMITS = true;
 
-    // VISION - also tune these?
-    public static boolean CAMERA_ON_TURRET = true;
-    public static double CAMERA_YAW_OFFSET_RAD = 0.0;
-    public static double TRACK_GAIN = 0.7;
-    public static double TX_DEADBAND_RAD = Math.toRadians(1.0);
-    public static double AIM_OFFSET_RAD = 0.0;
-    public static double TX_SIGN = -1.0;
-    public static double MAX_STALENESS_MS = 60;
-    public static double LOST_TARGET_TIMEOUT_S = 0.3;
-    public static double LOCKED_ON_TOLERANCE_RAD = Math.toRadians(3.0);
-
-    public static double TIPPED_PITCH_DELTA_RAD = Math.toRadians(15); // <- dunno but I added it
-
-    // HIVE STUFF
-    public static class Cell {
-        public final int[] tagIds;
-        public final double x, y;
-
-        public Cell(int[] tagIds, double x, double y) {
-            this.tagIds = tagIds;
-            this.x = x;
-            this.y = y;
-        }
-
-        public boolean owns(int id) {
-            for (int t : tagIds) if (t == id) return true;
-            return false;
-        }
-    }
-
-    // TODO verify every ID against Figure 9-17 or the Limelight tag view. -1 never matches anything.
-    // TODO fill in x/y from the field CAD / Figure 9-8 (cells are ~18.8 in apart along the hive axis).
-    private final Cell[] redCells = {
-            new Cell(new int[]{0, 1, 2, 3}, 0, 0),
-            new Cell(new int[]{4, 5, 6, 7}, 0, 0)
-    };
-    private final Cell[] blueCells = {
-            new Cell(new int[]{-1, -1, -1, -1}, 0, 0), // not sure about this one
-            new Cell(new int[]{38, 39, 40, 41}, 0, 0)
-    };
-
-    // HARDWARE
     private final CRServo servo;
-    private final Limelight3A limelight;
-    private AngleSource angleSource = null;
+    private final AnalogInput encoder;
 
-    public Turret(CRServo servo, Limelight3A limelight) {
-        this.servo = servo;
-        this.limelight = limelight;
+    private Mode mode = Mode.HOLD_ANGLE;
+    private double targetDeg = 0.0;
+    private double manualInput = 0.0;
+    private boolean returningToZero = false;
+    private double lastOutput = 0.0;
+
+    // Angle tracking
+    private double lastRawServoDeg;
+    private double totalServoDeg = 0.0;
+    private double zeroOffsetServoDeg = 0.0;
+
+    private long lastTimeNanos = System.nanoTime();
+    private double velocityDegPerSec = 0.0;
+    private double lastTurretDeg = 0.0;
+
+    public Turret(HardwareMap hardwareMap) {
+        this(hardwareMap, DEFAULT_SERVO_NAME, DEFAULT_ENCODER_NAME);
     }
 
-    // PRIVATE VARS
-    private final ElapsedTime sinceLastSeen = new ElapsedTime();
-    private final ElapsedTime loopTimer = new ElapsedTime();
-    private double commandedAngleRads = 0.0;
-    private double estimatedAngleRads = 0.0;
-    private double lastPower = 0.0;
-    private double fallbackAngleRads = 0.0;
-    private double lastErrorRad = 0.0;
-    private double lastFrameTimestamp = -1;
-    private int selectedCell = 0;
+    public Turret(HardwareMap hardwareMap, String servoName, String encoderName) {
+        servo = hardwareMap.get(CRServo.class, servoName);
+        encoder = hardwareMap.get(AnalogInput.class, encoderName);
+        servo.setDirection(SERVO_REVERSED ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD);
 
-    // PUBLIC VARS
-    public static double lastKnownAngleRads = 0.0;
-    public Mode mode = Mode.HOLD_ANGLE;
-    public double targetAngleRads = 0.0;
-    public double manualPower = 0.0;
-    public boolean targetVisible = false;
-    public double distanceToTargetIn = Double.NaN;
- 
+        lastRawServoDeg = readRawServoDegrees();
+        totalServoDeg = 0.0;
+    }
 
-    public static class LastKnownTargetPos {
-        public final double X, Y, Z, RX, RY, RZ;
+    //Main loop
+    public void update() {
+        updateAngleTracking();
+        double currentDeg = getAngle();
+        double output;
 
-        public LastKnownTargetPos(double X, double Y, double Z, double RX, double RY, double RZ) {
-            this.X = X;
-            this.Y = Y;
-            this.Z = Z;
-            this.RX = RX;
-            this.RY = RY;
-            this.RZ = RZ;
+        if (mode == Mode.MANUAL) {
+            if (Math.abs(manualInput) > MANUAL_DEADBAND) {
+                returningToZero = false;
+            }
+
+            if (returningToZero) {
+                targetDeg = 0.0;
+                output = computePower(targetDeg - currentDeg);
+                if (atTarget()) {
+                    returningToZero = false;
+                }
+            } else {
+                output = computeManualPower(currentDeg);
+                targetDeg = Range.clip(currentDeg, MIN_ANGLE, MAX_ANGLE);
+            }
+        } else {
+            output = computePower(targetDeg - currentDeg);
         }
-    }
 
-    public LastKnownTargetPos lastKnownTargetPos = null;
-
-    public boolean RedOrBlueSide = true; // Red == true, Blue == false
-
-    public void setAngleSource(AngleSource source) {
-        angleSource = source;
-    }
-
-    public void init(boolean startCentered) {
-        double a = currentAngle();
-        if (startCentered && !hasRealFeedback()) a = 0.0;
-        estimatedAngleRads = a;
-        commandedAngleRads = a;
-        targetAngleRads    = a;
-        lastKnownAngleRads = a;
-        servo.setPower(0.0);
-    }
-
-    public void start() {
-        limelight.setPollRateHz(100);
-        limelight.start();
-        sinceLastSeen.reset();
-        loopTimer.reset();
-        servo.setPower(0.0);
+        lastOutput = output;
+        servo.setPower(output);
     }
 
     public void stop() {
-        lastKnownAngleRads = currentAngle();
+        lastOutput = 0.0;
         servo.setPower(0.0);
-        limelight.stop();
     }
 
-    // MODE STUFF
-    public void setModeTrack() {
-        mode = Mode.TRACK;
-    }
-
-    public void setModeHold(double angleRads) {
-        mode = Mode.HOLD_ANGLE;
-        targetAngleRads = clampAngle(angleRads);
-    }
-
-    public void setModeManual(double power) {
-        mode = Mode.MANUAL;
-        manualPower = power;
-    }
-    public void freeze() {
-        commandedAngleRads = currentAngle();
-        setModeHold(currentAngle());
-    }
-    public void setFallbackAngle(double angleRads) {
-        fallbackAngleRads = clampAngle(angleRads);
-    }
-
-    public void setAlliance(boolean red) {
-        RedOrBlueSide = red;
-        selectedCell = 0;
-        lastFrameTimestamp = -1;
-    }
-
-    // CELL SELECT -weird ahh stuff here
-    private Cell[] myCells() {
-        return RedOrBlueSide ? redCells : blueCells;
-    }
-    public Cell getSelectedCell() {
-        return myCells()[selectedCell];
-    }
-    public int getSelectedCellIndex() {
-        return selectedCell;
-    }
-    public void selectCell(int index) {
-        selectedCell = Math.max(0, Math.min(index, myCells().length - 1));
-        lastFrameTimestamp = -1;
-        lastErrorRad = Double.MAX_VALUE;
-    }
-    public void flipCell() { // To call when we know a hive is tipped
-        selectCell(1 - selectedCell);
-    }
-
-    // STATE - ooohh
-    public double getAngleRads() {
-        return currentAngle();
-    }
-    public double getSetpointRads() {
-        return commandedAngleRads;
-    }
-    public double getLastPower() {
-        return lastPower;
-    }
-    public boolean hasRealFeedback() {
-        return angleSource != null;
-    }
-    public boolean isLockedOn() {
-        return mode == Mode.TRACK && targetVisible && Math.abs(lastErrorRad) < LOCKED_ON_TOLERANCE_RAD;
-    }
-    // Re-zero the angle estimate, call this when we manually center the turret
-    public void zeroHere() {
-        if (angleSource instanceof AxonAngleSource) ((AxonAngleSource) angleSource).zero();
-        estimatedAngleRads = 0.0;
-        commandedAngleRads = 0.0;
-        targetAngleRads    = 0.0;
-        lastKnownAngleRads = 0.0;
-    }
-    public void realign(Limelight3A limelight, MecanumDrive drive) { // !!THIS IS PARTIALLY AI CODE!!
-        Pose2d pose = drive.localizer.getPose();
-        Cell c = getSelectedCell();
-        double fieldAngleToCell = Math.atan2(c.y - pose.position.y, c.x - pose.position.x);
-        setFallbackAngle(wrap(fieldAngleToCell - pose.heading.toDouble()));
-    }
-
-    // MAIN TURRET LOOP - called every loop
-    public void UpdateTurretPos() { // I think this should be right? The math may be off, we'll have to test it
-        double dt = clamp(loopTimer.seconds(), 1e-3, 0.1);
-        loopTimer.reset();
-
-        switch (mode) {
-            case MANUAL:
-                targetAngleRads += manualPower * MANUAL_RATE_RAD_PER_S * dt;
-                break;
-            case TRACK:
-                updateTrackTarget();
-                break;
-            case HOLD_ANGLE:
-            default:
-                break;
+    //Commands
+    public void setMode(Mode newMode) {
+        if (newMode == mode) {
+            return;
         }
-        targetAngleRads = clampAngle(targetAngleRads);
-
-        double maxStep = MAX_SLEW_RAD_PER_S * dt;
-        double step = clamp(targetAngleRads - commandedAngleRads, -maxStep, maxStep);
-        commandedAngleRads += step;
-
-        double power = computePower(commandedAngleRads - currentAngle());
-        writePower(power, dt);
-
-        lastKnownAngleRads = currentAngle();
+        mode = newMode;
+        returningToZero = false;
+        targetDeg = Range.clip(getAngle(), MIN_ANGLE, MAX_ANGLE);
     }
 
-    private void updateTrackTarget() { // !!THIS IS AI CODE!!
-        LLResult result = limelight.getLatestResult();
+    public void toggleMode() {
+        setMode(mode == Mode.MANUAL ? Mode.HOLD_ANGLE : Mode.MANUAL);
+    }
 
-        int[] counts = new int[2];
-        double[] txSumDeg = new double[2];
-        double[] distSumIn = new double[2];
-        LLResultTypes.FiducialResult[] firstTag = new LLResultTypes.FiducialResult[2];
+    public void setTargetAngle(double deg) {
+        targetDeg = Range.clip(deg, MIN_ANGLE, MAX_ANGLE);
+    }
 
-        if (result != null && result.isValid()) {
-            Cell[] cells = myCells();
-            for (LLResultTypes.FiducialResult f : result.getFiducialResults()) {
-                for (int c = 0; c < 2; c++) {
-                    if (!cells[c].owns(f.getFiducialId())) continue;
-                    counts[c]++;
-                    txSumDeg[c] += f.getTargetXDegrees();
-                    double d = distanceIn(f);
-                    if (!Double.isNaN(d)) distSumIn[c] += d;
-                    if (firstTag[c] == null) firstTag[c] = f;
-                }
+    public void adjustTargetAngle(double deltaDeg) {
+        setTargetAngle(targetDeg + deltaDeg);
+    }
+
+    public void setManualInput(double input) {
+        manualInput = Range.clip(input, -1.0, 1.0);
+    }
+
+    public void returnToZero() {
+        if (mode == Mode.HOLD_ANGLE) {
+            setTargetAngle(0.0);
+        } else {
+            returningToZero = true;
+        }
+    }
+
+    public void zero() {
+        zeroOffsetServoDeg = totalServoDeg;
+        targetDeg = 0.0;
+        returningToZero = false;
+        lastTurretDeg = 0.0;
+        velocityDegPerSec = 0.0;
+    }
+
+    public String returnBlank() {
+        return "";
+    }
+
+    //State
+    public Mode getMode() {
+        return mode;
+    }
+
+    public double getAngle() {
+        return (totalServoDeg - zeroOffsetServoDeg) / GEAR_RATIO;
+    }
+
+    public double getTargetAngle() {
+        return targetDeg;
+    }
+
+    public double getError() {
+        return targetDeg - getAngle();
+    }
+
+    public double getVelocity() {
+        return velocityDegPerSec;
+    }
+
+    public double getLastOutput() {
+        return lastOutput;
+    }
+
+    public boolean isReturningToZero() {
+        return returningToZero;
+    }
+
+    public boolean atTarget() {
+        return Math.abs(getError()) < TOLERANCE_DEG
+                && Math.abs(velocityDegPerSec) < SETTLE_VELOCITY_DEG_PER_SEC;
+    }
+
+    public double getRawServoAngle() {
+        return lastRawServoDeg;
+    }
+
+    public double getFeedbackVoltage() {
+        return encoder.getVoltage();
+    }
+
+    public void addTelemetry(Telemetry telemetry) {
+        telemetry.addData("TURRET DATA", returnBlank());
+        telemetry.addData("Turret mode", mode);
+        telemetry.addData("Turret returning to 0", returningToZero);
+        telemetry.addData("Turret target (deg)", "%.1f", targetDeg);
+        telemetry.addData("Turret current (deg)", "%.1f", getAngle());
+        telemetry.addData("Turret error (deg)", "%.1f", getError());
+        telemetry.addData("Turret power", "%.3f", lastOutput);
+        telemetry.addData("Turret raw servo angle", "%.1f", lastRawServoDeg);
+        telemetry.addData("Turret feedback voltage", "%.3f V", encoder.getVoltage());
+        telemetry.addData("Turret velocity (deg/s)", "%.1f", velocityDegPerSec);
+    }
+
+    //Angle sensing
+    private double readRawServoDegrees() {
+        double deg = encoder.getVoltage() / encoder.getMaxVoltage() * 360.0;
+        return ENCODER_REVERSED ? (360.0 - deg) % 360.0 : deg;
+    }
+
+    private void updateAngleTracking() {
+        double raw = readRawServoDegrees();
+        double delta = raw - lastRawServoDeg;
+        if (delta > 180.0) {
+            delta -= 360.0;
+        } else if (delta < -180.0) {
+            delta += 360.0;
+        }
+        totalServoDeg += delta;
+        lastRawServoDeg = raw;
+
+        long now = System.nanoTime();
+        double dt = (now - lastTimeNanos) / 1e9;
+        lastTimeNanos = now;
+        double turretDeg = getAngle();
+        if (dt > 0.0) {
+            double instVel = (turretDeg - lastTurretDeg) / dt;
+            velocityDegPerSec = 0.7 * velocityDegPerSec + 0.3 * instVel;
+        }
+        lastTurretDeg = turretDeg;
+    }
+
+    //Control
+    private double computePower(double errorDeg) {
+        if (Math.abs(errorDeg) < TOLERANCE_DEG
+                && Math.abs(velocityDegPerSec) < SETTLE_VELOCITY_DEG_PER_SEC) {
+            return 0.0;
+        }
+        double ksScale = Math.min(1.0, Math.abs(errorDeg) / KS_TAPER_DEG);
+        double power = KP * errorDeg
+                + KS * ksScale * Math.signum(errorDeg)
+                - KD * velocityDegPerSec;
+        return Range.clip(power, -MAX_POWER, MAX_POWER);
+    }
+
+    private double computeManualPower(double currentDeg) {
+        double power = Math.abs(manualInput) > MANUAL_DEADBAND ? manualInput * MANUAL_POWER : 0.0;
+
+        if (MANUAL_RESPECT_LIMITS) {
+            if (power > 0.0 && currentDeg >= MANUAL_MAX_ANGLE) {
+                power = 0.0;
+            } else if (power < 0.0 && currentDeg <= MANUAL_MIN_ANGLE) {
+                power = 0.0;
             }
         }
-
-        int other = 1 - selectedCell;
-        if (counts[selectedCell] == 0 && counts[other] > 0) selectCell(other);
-
-        targetVisible = counts[selectedCell] > 0 && result != null && result.getStaleness() < MAX_STALENESS_MS;
-
-        if (targetVisible) {
-            sinceLastSeen.reset();
-            storeTargetPose(firstTag[selectedCell]);
-            distanceToTargetIn = distSumIn[selectedCell] / counts[selectedCell];
-
-            double ts = result.getTimestamp();
-            if (ts != lastFrameTimestamp) {
-                lastFrameTimestamp = ts;
-                double txRad = Math.toRadians(txSumDeg[selectedCell] / counts[selectedCell]) - AIM_OFFSET_RAD;
-
-                if (CAMERA_ON_TURRET) {
-                    lastErrorRad = txRad;
-                    if (Math.abs(txRad) > TX_DEADBAND_RAD) {
-                        targetAngleRads = currentAngle() + TX_SIGN * TRACK_GAIN * txRad;
-                    }
-                } else {
-                    double bearing = TX_SIGN * txRad + CAMERA_YAW_OFFSET_RAD;
-                    lastErrorRad = bearing - currentAngle();
-                    if (Math.abs(lastErrorRad) > TX_DEADBAND_RAD) {
-                        targetAngleRads = bearing;
-                    }
-                }
-            }
-        } else if (sinceLastSeen.seconds() > LOST_TARGET_TIMEOUT_S) {
-            targetAngleRads = fallbackAngleRads;   // odometry aim
-            lastErrorRad = Double.MAX_VALUE;
-            distanceToTargetIn = Double.NaN;
-        }
-        // else: briefly lost, keep the last target (not sure what it meant here?)
+        return power;
     }
-    private static double distanceIn(LLResultTypes.FiducialResult f) { // !!THIS IS AI CODE!!
-        Pose3D p = f.getTargetPoseCameraSpace();
-        if (p == null) return Double.NaN;
-        Position pos = p.getPosition().toUnit(DistanceUnit.INCH);
-        return Math.sqrt(pos.x * pos.x + pos.y * pos.y + pos.z * pos.z);
-    }
-    private void storeTargetPose(LLResultTypes.FiducialResult tag) {
-        Pose3D p = tag.getTargetPoseRobotSpace();
-        if (p == null) return;
-        lastKnownTargetPos = new LastKnownTargetPos(
-                p.getPosition().x, p.getPosition().y, p.getPosition().z,
-                p.getOrientation().getYaw(AngleUnit.RADIANS),
-                p.getOrientation().getPitch(AngleUnit.RADIANS),
-                p.getOrientation().getRoll(AngleUnit.RADIANS));
-    }
-
-    // SERVO HELPERS
-    private double currentAngle() {
-        return angleSource != null ? angleSource.getAngleRads() : estimatedAngleRads;
-    }
-
-    private double computePower(double errorRad) {
-        if (Math.abs(errorRad) < POWER_DEADBAND_RAD) return 0.0;
-        double p = KP * errorRad;
-        if (Math.abs(p) < MIN_POWER) p = Math.signum(errorRad) * MIN_POWER;
-        return clamp(p, -MAX_POWER, MAX_POWER);
-    }
-
-    private void writePower(double power, double dt) {
-        double angle = currentAngle();
-
-        // Soft limits: never push further into an end stop
-        if (angle >= MAX_ANGLE_RAD && power > 0) power = 0.0;
-        if (angle <= MIN_ANGLE_RAD && power < 0) power = 0.0;
-
-        servo.setPower(POWER_SIGN * power);
-        lastPower = power;
-
-        if (angleSource == null) {
-            estimatedAngleRads += power * (SERVO_MAX_RAD_PER_S / GEAR_RATIO) * dt;
-        }
-    }
-
-    // HELPER METHODS
-    private static double clampAngle(double a) { return clamp(a, MIN_ANGLE_RAD, MAX_ANGLE_RAD); }
-    private static double clamp(double v, double lo, double hi) { return Math.max(lo, Math.min(hi, v)); }
-    private static double wrap(double a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
-
 }
