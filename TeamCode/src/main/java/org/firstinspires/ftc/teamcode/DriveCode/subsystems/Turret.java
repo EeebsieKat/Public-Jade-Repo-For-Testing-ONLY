@@ -34,10 +34,10 @@ public class Turret {
     public static double KS_TAPER_DEG = 10.0;
     public static double TOLERANCE_DEG = 2.0;
     public static double SETTLE_VELOCITY_DEG_PER_SEC = 15.0;
-    public static double MAX_POWER = 1.0;
+    public static double MAX_POWER = 0.3;
 
     //Manual mode
-    public static double MANUAL_POWER = 1.0;
+    public static double MANUAL_POWER = 0.3;
     public static double MANUAL_DEADBAND = 0.05;
     public static double MANUAL_MIN_ANGLE = -110.0;
     public static double MANUAL_MAX_ANGLE = 110.0;
