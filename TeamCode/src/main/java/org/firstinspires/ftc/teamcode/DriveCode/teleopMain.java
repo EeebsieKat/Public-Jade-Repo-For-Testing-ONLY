@@ -1,46 +1,34 @@
 package org.firstinspires.ftc.teamcode.DriveCode;
 
-import com.qualcomm.hardware.lynx.LynxModule;
-import com.qualcomm.robotcore.eventloop.opmode.OpMode;
+import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
-import com.qualcomm.robotcore.hardware.DcMotor;
-import com.qualcomm.robotcore.hardware.Gamepad;
-import com.qualcomm.robotcore.hardware.Servo;
 
+import org.firstinspires.ftc.teamcode.DriveCode.hardware.IntakeTransfer;
 import org.firstinspires.ftc.teamcode.DriveCode.hardware.Wheels;
 
-import java.util.List;
-
-
-@TeleOp(name = "Teleop Main")
-public class teleopMain extends OpMode {
-    //load gamepads
-    Gamepad DriveGamePad = new Gamepad();
-    //load the wheels
+@TeleOp(name = "Teleop Main", group = "Main")
+public class teleopMain extends LinearOpMode {
     Wheels wheels;
-    @Override
-    public void init() {
-        //DO NOT RUN ANY MOTORS
-        //But good to init hardware
-        wheels = new Wheels(hardwareMap); //load and send the hardware map, so we can load our wheel motors
-
-        //remove the saved data automatically (so things like encoder pos we are done with), will save speed.
-        List<LynxModule> allhubs = hardwareMap.getAll(LynxModule.class);
-        for (LynxModule hub : allhubs) {
-            hub.setBulkCachingMode(LynxModule.BulkCachingMode.AUTO);
-        }
-
-    } // End of INIT
+    IntakeTransfer intakeTransfer;
 
     @Override
-    public void loop() {
-        //update gamepads:
-        DriveGamePad.copy(gamepad1);
+    public void runOpMode() {
+        wheels = new Wheels(hardwareMap);
+        intakeTransfer = new IntakeTransfer(hardwareMap);
 
-        wheels.TeleOP_Drive(DriveGamePad); //load the wheels, and set the drivepad to drive
-
-        wheels.display_telemetry(telemetry);
-
+        telemetry.addData("Status", "Initialized");
         telemetry.update();
+
+        waitForStart();
+
+        while (opModeIsActive()) {
+
+            wheels.TeleOP_Drive(gamepad1);
+            intakeTransfer.update(gamepad2);
+
+            wheels.display_telemetry(telemetry);
+            intakeTransfer.display_telemetry(telemetry);
+            telemetry.update();
+        }
     }
 }

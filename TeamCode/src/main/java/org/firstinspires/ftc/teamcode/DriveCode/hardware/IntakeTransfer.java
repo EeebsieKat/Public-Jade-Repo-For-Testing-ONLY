@@ -1,0 +1,60 @@
+package org.firstinspires.ftc.teamcode.DriveCode.hardware;
+
+import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorSimple;
+import com.qualcomm.robotcore.hardware.Gamepad;
+import com.qualcomm.robotcore.hardware.HardwareMap;
+
+import org.firstinspires.ftc.robotcore.external.Telemetry;
+
+public class IntakeTransfer {
+
+    public static double SPEED = 0.7;
+    public static boolean MOTOR_REVERSED = false;
+
+    HardwareMap hardwareMap;
+    private DcMotor transferMotor;
+    private DcMotor intakeMotor;
+
+    public IntakeTransfer(HardwareMap hardwareMap) {
+        this.hardwareMap = hardwareMap;
+
+        intakeMotor = this.hardwareMap.get(DcMotor.class, "intake");
+        transferMotor = this.hardwareMap.get(DcMotor.class, "transfer");
+
+        intakeMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        transferMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+
+        intakeMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        transferMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+
+        DcMotorSimple.Direction direction = MOTOR_REVERSED ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD;
+
+        intakeMotor.setDirection(direction);
+        transferMotor.setDirection(direction);
+    }
+
+    public void update(Gamepad gamepad) {
+        boolean r2 = gamepad.a;
+        boolean r1 = gamepad.right_bumper;
+
+        double power = 0.0;
+
+        if (r2) {
+            power = SPEED;
+        } else if (r1) {
+            power = -SPEED;
+        }
+
+        intakeMotor.setPower(power);
+        transferMotor.setPower(power);
+    }
+
+    public void display_telemetry(Telemetry telemetry) {
+        telemetry.addData("Intake Power", "%.2f", intakeMotor.getPower());
+        telemetry.addData("Transfer Power", "%.2f", transferMotor.getPower());
+    }
+
+
+
+}
