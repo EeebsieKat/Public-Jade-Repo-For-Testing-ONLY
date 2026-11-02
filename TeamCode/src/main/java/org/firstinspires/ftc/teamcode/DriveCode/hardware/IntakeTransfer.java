@@ -11,6 +11,7 @@ public class IntakeTransfer {
 
     public static double SPEED = 0.7;
     public static boolean MOTOR_REVERSED = false;
+    public static boolean isIntakeIntaking = false;
 
     HardwareMap hardwareMap;
     private DcMotor transferMotor;
@@ -48,6 +49,8 @@ public class IntakeTransfer {
 
         intakeMotor.setPower(power);
         transferMotor.setPower(power);
+
+        isIntakeIntaking = (power > 0.0);
     }
 
     public void display_telemetry(Telemetry telemetry) {
@@ -55,6 +58,7 @@ public class IntakeTransfer {
         telemetry.addData("Transfer Power", "%.2f", transferMotor.getPower());
     }
 
-
-
+    public boolean isIntakeIntaking() {
+        return isIntakeIntaking;
+    }
 }

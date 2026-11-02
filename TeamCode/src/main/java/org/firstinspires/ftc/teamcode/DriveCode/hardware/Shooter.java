@@ -1,45 +1,68 @@
 package org.firstinspires.ftc.teamcode.DriveCode.hardware;
 
-import com.qualcomm.robotcore.hardware.DcMotor;
+import com.acmerobotics.dashboard.config.Config;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.Gamepad;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 
+@Config
 public class Shooter {
-    public static double SPEED = 1.0;
+    public static double SPEED = 0.6;
     public static boolean MOTOR_REVERSED = false;
-
+    public static long power = 0;
 
     HardwareMap hardwareMap;
-    private DcMotor shooterMotor;
+    private DcMotorEx shooterMotor;
+
+    public boolean allowNormalSpeed = true;
+
+    private boolean isShooting = false;
+    private boolean prevXButton = false;
 
     public Shooter(HardwareMap hardwareMap) {
         this.hardwareMap = hardwareMap;
 
-        shooterMotor = this.hardwareMap.get(DcMotor.class, "shooter");
+        shooterMotor = this.hardwareMap.get(DcMotorEx.class, "shooter");
 
-        shooterMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        shooterMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        shooterMotor.setMode(DcMotorEx.RunMode.RUN_USING_ENCODER);
+        shooterMotor.setZeroPowerBehavior(DcMotorEx.ZeroPowerBehavior.BRAKE);
 
         DcMotorSimple.Direction direction = MOTOR_REVERSED ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD;
         shooterMotor.setDirection(direction);
     }
 
     public void update(Gamepad gamepad) {
-        boolean shootButton = gamepad.x;
+        boolean currentX = gamepad.x;
 
-        double power = 0.0;
+        if (currentX && !prevXButton) {
+            isShooting = !isShooting;
+        }
+        prevXButton = currentX;
 
-        if (shootButton) {
-            power = SPEED;
+        if (isShooting) {
+            power = allowNormalSpeed ? 1560 : 2240;
+        } else {
+            power = 0;
         }
 
-        shooterMotor.setPower(power);
+        shooterMotor.setVelocity(power);
     }
 
     public void display_telemetry(Telemetry telemetry) {
+        telemetry.addData("Shooter velocity", shooterMotor.getVelocity());
+        telemetry.addData("Desired Velocity", power);
+        telemetry.addData("Shooter Status", isShooting ? "ON" : "OFF");
         telemetry.addData("Shooter Power", "%.2f", shooterMotor.getPower());
+    }
+
+    public void rampuppower(boolean rampuptoggle) {
+        if (rampuptoggle) {
+            allowNormalSpeed = false;
+        } else {
+            allowNormalSpeed = true;
+        }
     }
 }
