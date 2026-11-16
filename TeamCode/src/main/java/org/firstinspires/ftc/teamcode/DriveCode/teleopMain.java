@@ -4,12 +4,15 @@ import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.DriveCode.hardware.IntakeTransfer;
 import org.firstinspires.ftc.teamcode.DriveCode.hardware.LiftarmThing;
 import org.firstinspires.ftc.teamcode.DriveCode.hardware.Shooter;
 import org.firstinspires.ftc.teamcode.DriveCode.hardware.ShooterOld;
 import org.firstinspires.ftc.teamcode.DriveCode.hardware.Wheels;
+import org.firstinspires.ftc.teamcode.DriveCode.subsystems.IndicatorLightsPrism;
+import org.firstinspires.ftc.teamcode.DriveCode.subsystems.LimelightTagReader;
 
 @TeleOp(name = "Teleop Main", group = "Main")
 public class teleopMain extends LinearOpMode {
@@ -18,25 +21,35 @@ public class teleopMain extends LinearOpMode {
     Shooter shooter;
     LiftarmThing liftarmThing;
     public Servo shooterBlocker;
-
+    private LimelightTagReader tagReader;
+    private IndicatorLightsPrism lights;
     public boolean isAtPosNine = false;
     private boolean lastButtonState = false;
     public boolean doRampUpPower = false;
 
+    ElapsedTime runtime = new ElapsedTime();
+
     @Override
     public void runOpMode() {
-        // wheels = new Wheels(hardwareMap);
+        wheels = new Wheels(hardwareMap);
         intakeTransfer = new IntakeTransfer(hardwareMap);
         shooter = new Shooter(hardwareMap);
         liftarmThing = new LiftarmThing(hardwareMap);
         shooterBlocker = hardwareMap.get(Servo.class, "shooterBlocker");
-
-        shooterBlocker.setPosition(0.0);
+        tagReader = new LimelightTagReader(hardwareMap, "awesome_sauce_apriltags");
+        lights = new IndicatorLightsPrism(hardwareMap, "indicator_prism");
 
         telemetry.addData("Status", "Initialized");
         telemetry.update();
 
         waitForStart();
+
+        lights.setAlignment(LimelightTagReader.Alignment.NO_TARGET_OR_BAD);
+        tagReader.start();
+
+        shooterBlocker.setPosition(0.0);
+
+        runtime.reset();
 
         while (opModeIsActive()) {
             boolean currentButtonState = gamepad2.y;
@@ -57,16 +70,27 @@ public class teleopMain extends LinearOpMode {
 
             lastButtonState = currentButtonState;
 
-            // wheels.TeleOP_Drive(gamepad1);
+            LimelightTagReader.Alignment alignment = tagReader.getAlignment();
+            lights.setAlignment(alignment);
+            telemetry.addData("Alignment", alignment);
+
+            wheels.TeleOP_Drive(gamepad1);
             intakeTransfer.update(gamepad2);
             shooter.update(gamepad2);
             liftarmThing.update(gamepad2);
 
-            // wheels.display_telemetry(telemetry);
+            wheels.display_telemetry(telemetry);
             intakeTransfer.display_telemetry(telemetry);
             shooter.display_telemetry(telemetry);
+            telemetry.addData("Ramping up power?", doRampUpPower);
             liftarmThing.display_telemetry(telemetry);
+            telemetry.addData("Tags visible", tagReader.getVisibleTagCount());
+            tagReader.addTelemetry(telemetry);
             telemetry.update();
+        }
+
+        if (tagReader != null) {
+            tagReader.stop();
         }
     }
 }

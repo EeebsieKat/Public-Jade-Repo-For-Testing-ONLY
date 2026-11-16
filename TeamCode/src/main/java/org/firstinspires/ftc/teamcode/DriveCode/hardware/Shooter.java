@@ -43,7 +43,7 @@ public class Shooter {
         prevXButton = currentX;
 
         if (isShooting) {
-            power = allowNormalSpeed ? 1560 : 2240;
+            power = allowNormalSpeed ? 1240 : 1580;
         } else {
             power = 0;
         }
@@ -64,5 +64,9 @@ public class Shooter {
         } else {
             allowNormalSpeed = true;
         }
+    }
+
+    public void setVelocity(double velocity) {
+        shooterMotor.setVelocity(velocity);
     }
 }

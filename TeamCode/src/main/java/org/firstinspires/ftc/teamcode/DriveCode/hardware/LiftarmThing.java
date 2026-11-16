@@ -13,7 +13,8 @@ public class LiftarmThing {
     public static boolean INVERT_LIMITS = false;
 
     HardwareMap hardwareMap;
-    private CRServo crServo;
+    private CRServo leftservo;
+    private CRServo rightservo;
     private DigitalChannel forwardLimit;
     private DigitalChannel reverseLimit;
 
@@ -24,7 +25,8 @@ public class LiftarmThing {
     public LiftarmThing(HardwareMap hardwareMap) {
         this.hardwareMap = hardwareMap;
 
-        crServo = hardwareMap.get(CRServo.class, "liftarmservo");
+        leftservo = hardwareMap.get(CRServo.class, "leftarmservo");
+        rightservo = hardwareMap.get(CRServo.class, "rightarmservo");
         forwardLimit = hardwareMap.get(DigitalChannel.class, "upLimit");
         reverseLimit = hardwareMap.get(DigitalChannel.class, "downLimit");
 
@@ -35,7 +37,7 @@ public class LiftarmThing {
     }
 
     public void update(Gamepad gamepad) {
-        boolean currentButton = gamepad.left_bumper;
+        boolean currentButton = gamepad.dpad_up;
 
         if (currentButton && !prevButton) {
             if (!isMoving) {
@@ -69,12 +71,14 @@ public class LiftarmThing {
         isMoving = true;
         double power = currentDirectionForward ? SERVO_POWER : -SERVO_POWER;
         if (INVERT_SERVO) power = -power;
-        crServo.setPower(power);
+        leftservo.setPower(power);
+        rightservo.setPower(power);
     }
 
     private void stop() {
         isMoving = false;
-        crServo.setPower(0.0);
+        leftservo.setPower(0.0);
+        rightservo.setPower(0.0);
     }
 
     public void display_telemetry(Telemetry telemetry) {
@@ -83,6 +87,7 @@ public class LiftarmThing {
         telemetry.addData("Queued Dir", currentDirectionForward ? "FWD" : "REV");
         telemetry.addData("Fwd Limit", !forwardLimit.getState() ? "PRESSED" : "open");
         telemetry.addData("Rev Limit", !reverseLimit.getState() ? "PRESSED" : "open");
-        telemetry.addData("Servo Power", "%.2f", crServo.getPower());
+        telemetry.addData("Left Servo Power", "%.2f", leftservo.getPower());
+        telemetry.addData("Right Servo Power", "%.2f", rightservo.getPower());
     }
 }
