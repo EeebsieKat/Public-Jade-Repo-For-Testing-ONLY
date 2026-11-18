@@ -9,13 +9,17 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
 public class Wheels {
     public static double WHEELS_SLOW_MODE_PERCENT = 0.33; // makes our wheels 33% slower
 
-    private static final double LF_MULTIPLIER = 1334.3 / 1373.8;
-    private static final double RF_MULTIPLIER = 1334.3 / 1434;
-    private static final double LB_MULTIPLIER = 1334.3 / 1334.3; // 1
-    private static final double RB_MULTIPLIER = 1334.3 / 1439.3;
+    // private static final double LF_MULTIPLIER = 1334.3 / 1373.8;
+    // private static final double RF_MULTIPLIER = 1334.3 / 1434;
+    // private static final double LB_MULTIPLIER = 1334.3 / 1334.3; // 1
+    // private static final double RB_MULTIPLIER = 1334.3 / 1439.3;
+    private static final double LF_MULTIPLIER = 1;
+    private static final double RF_MULTIPLIER = 1;
+    private static final double LB_MULTIPLIER = 1;
+    private static final double RB_MULTIPLIER = 1;
 
     HardwareMap hardwareMap; // hold the hardware map
-    private DcMotor FLMotor, FRMotor, BRMotor, BLMotor; // set a motor for each wheel
+    public DcMotor FLMotor, FRMotor, BRMotor, BLMotor; // set a motor for each wheel
 
     double[] speeds = new double[4]; // create a double to hold our 4 speeds.
     private double Drive, Strafe, Turn, Max;
@@ -106,6 +110,13 @@ public class Wheels {
         FRMotor.setPower(fr * RF_MULTIPLIER);
         BLMotor.setPower(bl * LB_MULTIPLIER);
         BRMotor.setPower(br * RB_MULTIPLIER);
+    }
+
+    public void setMode(DcMotor.RunMode mode) {
+        FLMotor.setMode(mode);
+        FRMotor.setMode(mode);
+        BLMotor.setMode(mode);
+        BRMotor.setMode(mode);
     }
 
     public void stop() {

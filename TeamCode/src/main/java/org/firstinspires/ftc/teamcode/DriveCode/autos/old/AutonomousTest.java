@@ -1,7 +1,8 @@
-package org.firstinspires.ftc.teamcode.DriveCode.autos;
+package org.firstinspires.ftc.teamcode.DriveCode.autos.old;
 
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.Servo;
 
 import org.firstinspires.ftc.teamcode.DriveCode.hardware.IntakeTransfer;
@@ -10,7 +11,7 @@ import org.firstinspires.ftc.teamcode.DriveCode.hardware.Odometry;
 import org.firstinspires.ftc.teamcode.DriveCode.hardware.Shooter;
 import org.firstinspires.ftc.teamcode.DriveCode.hardware.Wheels;
 
-@Autonomous(name = "Autonomous Main", group = "Main")
+@Autonomous(name = "Autonomous Test", group = "Test")
 public class AutonomousTest extends LinearOpMode {
     Wheels wheels;
     IntakeTransfer intakeTransfer;
@@ -22,6 +23,7 @@ public class AutonomousTest extends LinearOpMode {
     @Override
     public void runOpMode() {
         wheels = new Wheels(hardwareMap);
+        wheels.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         intakeTransfer = new IntakeTransfer(hardwareMap);
         shooter = new Shooter(hardwareMap);
         liftarmThing = new LiftarmThing(hardwareMap);
@@ -73,7 +75,13 @@ public class AutonomousTest extends LinearOpMode {
             odometry.display_telemetry(telemetry);
             telemetry.addData("Target Y", targetY);
             telemetry.addData("Error Y", "%.2f", errorY);
+            telemetry.addData("LF Power", wheels.FLMotor.getPower());
+            telemetry.addData("RF Power", wheels.FRMotor.getPower());
+            telemetry.addData("LB Power", wheels.BLMotor.getPower());
+            telemetry.addData("RB Power", wheels.BRMotor.getPower());
             telemetry.update();
+
+            sleep(20);
         }
 
         wheels.stop();

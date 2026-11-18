@@ -19,7 +19,7 @@ public class teleopMain extends LinearOpMode {
     Wheels wheels;
     IntakeTransfer intakeTransfer;
     Shooter shooter;
-    LiftarmThing liftarmThing;
+    // LiftarmThing liftarmThing;
     public Servo shooterBlocker;
     private LimelightTagReader tagReader;
     private IndicatorLightsPrism lights;
@@ -34,7 +34,7 @@ public class teleopMain extends LinearOpMode {
         wheels = new Wheels(hardwareMap);
         intakeTransfer = new IntakeTransfer(hardwareMap);
         shooter = new Shooter(hardwareMap);
-        liftarmThing = new LiftarmThing(hardwareMap);
+        // liftarmThing = new LiftarmThing(hardwareMap);
         shooterBlocker = hardwareMap.get(Servo.class, "shooterBlocker");
         tagReader = new LimelightTagReader(hardwareMap, "awesome_sauce_apriltags");
         lights = new IndicatorLightsPrism(hardwareMap, "indicator_prism");
@@ -77,13 +77,14 @@ public class teleopMain extends LinearOpMode {
             wheels.TeleOP_Drive(gamepad1);
             intakeTransfer.update(gamepad2);
             shooter.update(gamepad2);
-            liftarmThing.update(gamepad2);
+            // liftarmThing.update(gamepad2);
 
             wheels.display_telemetry(telemetry);
             intakeTransfer.display_telemetry(telemetry);
             shooter.display_telemetry(telemetry);
             telemetry.addData("Ramping up power?", doRampUpPower);
-            liftarmThing.display_telemetry(telemetry);
+            telemetry.addData("Is shooter blocker open?", isAtPosNine);
+            // liftarmThing.display_telemetry(telemetry);
             telemetry.addData("Tags visible", tagReader.getVisibleTagCount());
             tagReader.addTelemetry(telemetry);
             telemetry.update();

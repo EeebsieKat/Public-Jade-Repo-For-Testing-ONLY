@@ -43,7 +43,7 @@ public class Shooter {
         prevXButton = currentX;
 
         if (isShooting) {
-            power = allowNormalSpeed ? 1240 : 1580;
+            power = allowNormalSpeed ? 820 : 1260;
         } else {
             power = 0;
         }
