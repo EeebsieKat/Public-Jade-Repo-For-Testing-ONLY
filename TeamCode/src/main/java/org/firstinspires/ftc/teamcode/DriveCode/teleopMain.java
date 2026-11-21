@@ -47,7 +47,7 @@ public class teleopMain extends LinearOpMode {
         lights.setAlignment(LimelightTagReader.Alignment.NO_TARGET_OR_BAD);
         tagReader.start();
 
-        shooterBlocker.setPosition(0.0);
+        shooterBlocker.setPosition(0.9);
 
         runtime.reset();
 
@@ -58,13 +58,13 @@ public class teleopMain extends LinearOpMode {
                 isAtPosNine = !isAtPosNine;
 
                 if (isAtPosNine) {
-                    shooterBlocker.setPosition(0.9);
-                } else {
                     shooterBlocker.setPosition(0.0);
+                } else {
+                    shooterBlocker.setPosition(0.9);
                 }
             }
 
-            doRampUpPower = intakeTransfer.isIntakeIntaking() && isAtPosNine;
+            doRampUpPower = isAtPosNine;
 
             shooter.rampuppower(doRampUpPower);
 
