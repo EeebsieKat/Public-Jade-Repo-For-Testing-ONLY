@@ -67,6 +67,7 @@ public class Shooter {
     }
 
     public void setVelocity(double velocity) {
+        power = (long) velocity;
         shooterMotor.setVelocity(velocity);
     }
 }

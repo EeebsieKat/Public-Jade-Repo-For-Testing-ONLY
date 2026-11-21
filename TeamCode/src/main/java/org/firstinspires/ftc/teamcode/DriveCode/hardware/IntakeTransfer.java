@@ -61,4 +61,10 @@ public class IntakeTransfer {
     public boolean isIntakeIntaking() {
         return isIntakeIntaking;
     }
+
+    public void setPower(double power) {
+        intakeMotor.setPower(power);
+        transferMotor.setPower(power);
+        isIntakeIntaking = (power > 0.0);
+    }
 }
