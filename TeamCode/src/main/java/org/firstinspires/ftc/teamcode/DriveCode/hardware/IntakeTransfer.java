@@ -37,7 +37,7 @@ public class IntakeTransfer {
 
     public void update(Gamepad gamepad) {
         boolean r2 = gamepad.a;
-        boolean r1 = gamepad.right_bumper;
+        boolean r1 = gamepad.options;
 
         double power = 0.0;
 

@@ -27,6 +27,9 @@ public class teleopMain extends LinearOpMode {
     private boolean lastButtonState = false;
     public boolean doRampUpPower = false;
 
+    private boolean isReverseIntakeActive = false;
+    private final ElapsedTime reverseIntakeTimer = new ElapsedTime();
+
     ElapsedTime runtime = new ElapsedTime();
 
     @Override
@@ -59,9 +62,21 @@ public class teleopMain extends LinearOpMode {
 
                 if (isAtPosNine) {
                     shooterBlocker.setPosition(0.0);
+                    intakeTransfer.setPower(-0.7);
+                    reverseIntakeTimer.reset();
+                    isReverseIntakeActive = true;
                 } else {
                     shooterBlocker.setPosition(0.9);
+                    if (isReverseIntakeActive) {
+                        intakeTransfer.setPower(0.0);
+                        isReverseIntakeActive = false;
+                    }
                 }
+            }
+
+            if (isReverseIntakeActive && reverseIntakeTimer.seconds() >= 1.0) {
+                intakeTransfer.setPower(0.0);
+                isReverseIntakeActive = false;
             }
 
             doRampUpPower = isAtPosNine;
@@ -75,7 +90,9 @@ public class teleopMain extends LinearOpMode {
             telemetry.addData("Alignment", alignment);
 
             wheels.TeleOP_Drive(gamepad1);
-            intakeTransfer.update(gamepad2);
+            if (!isReverseIntakeActive) {
+                intakeTransfer.update(gamepad2);
+            }
             shooter.update(gamepad2);
             // liftarmThing.update(gamepad2);
 
