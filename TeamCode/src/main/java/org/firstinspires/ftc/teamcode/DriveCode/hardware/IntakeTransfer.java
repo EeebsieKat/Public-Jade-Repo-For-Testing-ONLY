@@ -9,7 +9,7 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
 
 public class IntakeTransfer {
 
-    public static double SPEED = 0.7;
+    public static double SPEED = 1.0;
     public static boolean MOTOR_REVERSED = false;
     public static boolean isIntakeIntaking = false;
 
@@ -44,7 +44,7 @@ public class IntakeTransfer {
         if (r2) {
             power = SPEED;
         } else if (r1) {
-            power = -SPEED;
+            power = -SPEED * 0.5;
         }
 
         intakeMotor.setPower(power);

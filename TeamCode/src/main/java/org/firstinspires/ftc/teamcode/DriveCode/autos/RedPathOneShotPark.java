@@ -1,7 +1,6 @@
 package org.firstinspires.ftc.teamcode.DriveCode.autos;
 
 import com.acmerobotics.roadrunner.Action;
-import com.acmerobotics.roadrunner.ParallelAction;
 import com.acmerobotics.roadrunner.Pose2d;
 import com.acmerobotics.roadrunner.SequentialAction;
 import com.acmerobotics.roadrunner.SleepAction;
@@ -53,10 +52,10 @@ public class RedPathOneShotPark extends LinearOpMode {
         Action afterShoot = drive.actionBuilder(poseAfterTurn)
                 .turn(Math.toRadians(25))
                 .strafeTo(new Vector2d(60, -52))
-                .lineToX(-30)
+                .strafeTo(new Vector2d(-30, -52))
                 .build();
 
-        Action fullAuto = new SequentialAction(Arrays.asList(
+        Action fullAuto = new SequentialAction(Arrays.<Action>asList(
                 beforeShoot,
                 shootForThreeSeconds,
                 afterShoot
