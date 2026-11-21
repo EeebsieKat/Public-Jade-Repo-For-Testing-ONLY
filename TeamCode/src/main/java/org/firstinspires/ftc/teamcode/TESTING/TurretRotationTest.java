@@ -1,12 +1,8 @@
-package org.firstinspires.ftc.teamcode.DriveCode;
+package org.firstinspires.ftc.teamcode.TESTING;
 
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.Servo;
-
-import org.firstinspires.ftc.teamcode.DriveCode.hardware.IntakeTransfer;
-import org.firstinspires.ftc.teamcode.DriveCode.hardware.Shooter;
-import org.firstinspires.ftc.teamcode.DriveCode.hardware.Wheels;
 
 @TeleOp(name = "Testing OpMode", group = "Test")
 public class TurretRotationTest extends LinearOpMode {
