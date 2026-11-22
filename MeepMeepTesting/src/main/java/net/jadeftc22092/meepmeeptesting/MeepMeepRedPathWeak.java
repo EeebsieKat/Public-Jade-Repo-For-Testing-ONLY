@@ -26,13 +26,11 @@ public class MeepMeepRedPathWeak {
         RoadRunnerBotEntity myBot = new DefaultBotBuilder(meepMeep)
                 // Set bot constraints: maxVel, maxAccel, maxAngVel, maxAngAccel, track width
                 .setConstraints(60, 60, Math.toRadians(180), Math.toRadians(180), 14)
-                .followTrajectorySequence(drive -> drive.trajectorySequenceBuilder(new Pose2d(-60, -10, Math.toRadians(0)))
-                        .strafeLeft(13)
-                        .turn(Math.toRadians(-25))
+                .followTrajectorySequence(drive -> drive.trajectorySequenceBuilder(new Pose2d(60, 10, Math.toRadians(180)))
                         .waitSeconds(8)
                         .forward(20)
-                        .turn(Math.toRadians(-65))
-                        .forward(48)
+                        .turn(Math.toRadians(-92))
+                        .forward(44)
                         .build());
 
 

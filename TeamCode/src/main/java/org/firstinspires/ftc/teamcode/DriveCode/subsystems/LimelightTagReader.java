@@ -18,7 +18,8 @@ public class LimelightTagReader {
     public enum Alignment {
         NO_TARGET_OR_BAD, // red
         MARGINAL, // yellow
-        LOCKED // green
+        CLOSED, // green
+        LOCKED
     }
 
     public static int GREEN_MIN_TAGS = 4;

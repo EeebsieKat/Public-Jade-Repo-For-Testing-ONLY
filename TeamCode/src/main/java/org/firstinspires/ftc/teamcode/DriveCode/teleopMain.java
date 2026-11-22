@@ -12,10 +12,16 @@ import org.firstinspires.ftc.teamcode.DriveCode.hardware.Shooter;
 import org.firstinspires.ftc.teamcode.DriveCode.hardware.ShooterOld;
 import org.firstinspires.ftc.teamcode.DriveCode.hardware.Wheels;
 import org.firstinspires.ftc.teamcode.DriveCode.subsystems.IndicatorLightsPrism;
+import org.firstinspires.ftc.teamcode.DriveCode.subsystems.LimelightAlign;
 import org.firstinspires.ftc.teamcode.DriveCode.subsystems.LimelightTagReader;
+import org.firstinspires.ftc.teamcode.DriveCode.subsystems.NectarShotAssist;
 
+@Config
 @TeleOp(name = "Teleop Main", group = "Main")
 public class teleopMain extends LinearOpMode {
+    private static final double BLOCKER_CLOSED_POS = 0.4;
+    private static final double BLOCKER_OPEN_POS = 0.8;
+
     Wheels wheels;
     IntakeTransfer intakeTransfer;
     Shooter shooter;
@@ -23,6 +29,8 @@ public class teleopMain extends LinearOpMode {
     public Servo shooterBlocker;
     private LimelightTagReader tagReader;
     private IndicatorLightsPrism lights;
+    private NectarShotAssist nectarAssist;
+    private LimelightAlign limelightAlign;
     public boolean isAtPosNine = false;
     private boolean lastButtonState = false;
     public boolean doRampUpPower = false;
@@ -37,6 +45,8 @@ public class teleopMain extends LinearOpMode {
         wheels = new Wheels(hardwareMap);
         intakeTransfer = new IntakeTransfer(hardwareMap);
         shooter = new Shooter(hardwareMap);
+        nectarAssist = new NectarShotAssist(hardwareMap, shooter, "colorSensor");
+        limelightAlign = new LimelightAlign(hardwareMap);
         // liftarmThing = new LiftarmThing(hardwareMap);
         shooterBlocker = hardwareMap.get(Servo.class, "shooterBlocker");
         tagReader = new LimelightTagReader(hardwareMap, "awesome_sauce_apriltags");
@@ -47,10 +57,11 @@ public class teleopMain extends LinearOpMode {
 
         waitForStart();
 
-        lights.setAlignment(LimelightTagReader.Alignment.NO_TARGET_OR_BAD);
+        // Initialize lights to locked and blocker to closed
+        lights.setAlignment(LimelightTagReader.Alignment.LOCKED);
         tagReader.start();
 
-        shooterBlocker.setPosition(0.2);
+        shooterBlocker.setPosition(BLOCKER_CLOSED_POS);
 
         runtime.reset();
 
@@ -61,12 +72,12 @@ public class teleopMain extends LinearOpMode {
                 isAtPosNine = !isAtPosNine;
 
                 if (isAtPosNine) {
-                    shooterBlocker.setPosition(0.8);
+                    shooterBlocker.setPosition(BLOCKER_OPEN_POS);
                     intakeTransfer.setPower(-0.7);
                     reverseIntakeTimer.reset();
                     isReverseIntakeActive = true;
                 } else {
-                    shooterBlocker.setPosition(0.2);
+                    shooterBlocker.setPosition(BLOCKER_CLOSED_POS);
                     if (isReverseIntakeActive) {
                         intakeTransfer.setPower(0.0);
                         isReverseIntakeActive = false;
@@ -74,7 +85,7 @@ public class teleopMain extends LinearOpMode {
                 }
             }
 
-            if (isReverseIntakeActive && reverseIntakeTimer.seconds() >= 1.0) {
+            if (isReverseIntakeActive && reverseIntakeTimer.seconds() >= 0.05) {
                 intakeTransfer.setPower(0.0);
                 isReverseIntakeActive = false;
             }
@@ -85,8 +96,14 @@ public class teleopMain extends LinearOpMode {
 
             lastButtonState = currentButtonState;
 
+            // Manage indicator lights based on whether the shooter is open or closed
             LimelightTagReader.Alignment alignment = tagReader.getAlignment();
-            lights.setAlignment(alignment);
+            if (!isAtPosNine) {
+                lights.setAlignment(LimelightTagReader.Alignment.CLOSED);
+            } else {
+                lights.setAlignment(alignment);
+            }
+
             telemetry.addData("Alignment", alignment);
 
             wheels.TeleOP_Drive(gamepad1);
@@ -94,11 +111,15 @@ public class teleopMain extends LinearOpMode {
                 intakeTransfer.update(gamepad2);
             }
             shooter.update(gamepad2);
+            nectarAssist.update();
+            limelightAlign.update(gamepad2);
             // liftarmThing.update(gamepad2);
 
             wheels.display_telemetry(telemetry);
             intakeTransfer.display_telemetry(telemetry);
             shooter.display_telemetry(telemetry);
+            nectarAssist.display_telemetry(telemetry);
+            limelightAlign.display_telemetry(telemetry);
             telemetry.addData("Ramping up power?", doRampUpPower);
             telemetry.addData("Is shooter blocker open?", isAtPosNine);
             // liftarmThing.display_telemetry(telemetry);

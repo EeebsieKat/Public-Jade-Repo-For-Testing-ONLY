@@ -11,6 +11,7 @@ public class IndicatorLightsPrism {
     public static double POS_RED = 0.321;
     public static double POS_YELLOW = 0.367;
     public static double POS_GREEN = 0.46;
+    public static double POS_CLOSED = 0.666;
 
     private static final double GOBILDA_MIN_US = 500;
     private static final double GOBILDA_MAX_US = 2500;
@@ -44,6 +45,9 @@ public class IndicatorLightsPrism {
             case MARGINAL:
                 desiredPos = POS_YELLOW;
                 break;
+            case CLOSED:
+                desiredPos = POS_CLOSED;
+                break;
             case NO_TARGET_OR_BAD:
             default:
                 desiredPos = POS_RED;
@@ -72,7 +76,7 @@ public class IndicatorLightsPrism {
         setBoth(POS_OFF);
     }
 
-    private void setBoth(double goBildaPos) {
+    public void setBoth(double goBildaPos) {
         double pos = convert(goBildaPos);
         driver.setPosition(pos);
     }
