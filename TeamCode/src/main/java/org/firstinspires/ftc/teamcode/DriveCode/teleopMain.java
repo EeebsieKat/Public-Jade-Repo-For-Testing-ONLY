@@ -17,7 +17,7 @@ import org.firstinspires.ftc.teamcode.DriveCode.subsystems.LimelightTagReader;
 import org.firstinspires.ftc.teamcode.DriveCode.subsystems.NectarShotAssist;
 
 @Config
-@TeleOp(name = "Teleop Main", group = "Main")
+@TeleOp(name = "Teleop Main", group = "1")
 public class teleopMain extends LinearOpMode {
     private static final double BLOCKER_CLOSED_POS = 0.4;
     private static final double BLOCKER_OPEN_POS = 0.8;

@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.TESTING;
 
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
@@ -11,6 +12,7 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 // R1 (right bumper)  press = one level faster backward (or less forward).
 // Starts at 0 so nothing moves until you press R1 or R2.
 
+@Disabled
 @TeleOp(name = "Transfer Manual Test (R1/R2 speed)", group = "Transfer")
 public class TransferManualTest extends LinearOpMode {
     /** Highest speed level in either direction. Level 10 is the full power-forward at least vice versa for backward. */

@@ -1,10 +1,12 @@
 package org.firstinspires.ftc.teamcode.TESTING;
 
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
 import org.firstinspires.ftc.teamcode.DriveCode.subsystems.Turret;
 
+@Disabled
 @TeleOp(name = "Turret Test TELEOP", group = "Test")
 public class TurretTestTELEOP extends LinearOpMode {
 
