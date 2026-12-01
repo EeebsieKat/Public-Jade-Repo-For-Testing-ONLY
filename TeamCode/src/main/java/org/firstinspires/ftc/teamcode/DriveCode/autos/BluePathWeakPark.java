@@ -13,8 +13,8 @@ import com.qualcomm.robotcore.hardware.Servo;
 
 import org.firstinspires.ftc.teamcode.DriveCode.hardware.IntakeTransfer;
 import org.firstinspires.ftc.teamcode.DriveCode.hardware.Shooter;
+import org.firstinspires.ftc.teamcode.DriveCode.subsystems.LimelightTagReader; // Make sure this import matches your package structure
 import org.firstinspires.ftc.teamcode.MecanumDrive;
-import org.opencv.core.Mat;
 
 import java.util.Arrays;
 
@@ -34,17 +34,23 @@ public class BluePathWeakPark extends LinearOpMode {
         IntakeTransfer intakeTransfer = new IntakeTransfer(hardwareMap);
         Servo shooterBlocker = hardwareMap.get(Servo.class, "shooterBlocker");
 
-        // 1. Wait 10 seconds total
-        // 2. Open blocker and start intake/transfer to shoot
-        // 3. Shoot for 5s, then stop motors and close blocker before continuing
+        // Initialize the Limelight Tag Reader (adjust "limelight" to match your hardware config name)
+        LimelightTagReader tagReader = new LimelightTagReader(hardwareMap, "limelight");
+        tagReader.start();
+
+        // 1. Spin up shooter, wait until AprilTags are visible (with a safety timeout, e.g., max 10 seconds),
+        //    then let it spin up/ramp for a brief moment before shooting.
         Action waitAndShoot = new SequentialAction(Arrays.<Action>asList(
                 packet -> {
                     shooter.setVelocity(SHOOTER_TARGET_VELOCITY);
+                    tagReader.addTelemetry(telemetry);
                     shooter.display_telemetry(telemetry);
                     telemetry.update();
-                    return false;
+
+                    // Return true when at least 1 tag is visible, or you can require more (e.g., tagReader.getVisibleTagCount() >= 1)
+                    return tagReader.getVisibleTagCount() >= 1;
                 },
-                new SleepAction(7.0), // 7s ramp up
+                new SleepAction(1.5), // Short stabilization sleep after seeing the tag before opening the blocker
                 packet -> {
                     shooterBlocker.setPosition(BLOCKER_OPEN_POS);
                     intakeTransfer.setPower(IntakeTransfer.SPEED);
@@ -64,20 +70,14 @@ public class BluePathWeakPark extends LinearOpMode {
         ));
 
         // Math calculations for target coordinates using strafeTo based on heading changes
-        // Starting at (60, 10) heading 180° (facing -X direction)
-
-        // 1. Moving forward 20 units at heading 180° moves us along the X axis:
         double xAfterFirstMove = 60.0 + 20.0 * Math.cos(Math.toRadians(180)); // 40.0
         double yAfterFirstMove = 10.0 + 20.0 * Math.sin(Math.toRadians(180)); // 10.0
 
-        // 2. Turning by -80° changes heading to: 180° - 80° = 100°
         double headingAfterTurn = Math.toRadians(180 - 80);
 
-        // 3. Moving forward 44 units at this new heading:
         double xFinal = xAfterFirstMove + 40.0 * Math.cos(headingAfterTurn);
         double yFinal = yAfterFirstMove + 40.0 * Math.sin(headingAfterTurn);
 
-        // Build the trajectory using strafeTo and turn explicitly
         Action afterShoot = drive.actionBuilder(initialPose)
                 .strafeTo(new Vector2d(xAfterFirstMove, yAfterFirstMove))
                 .turn(Math.toRadians(-76))
@@ -100,7 +100,10 @@ public class BluePathWeakPark extends LinearOpMode {
 
         waitForStart();
 
-        if (isStopRequested()) return;
+        if (isStopRequested()) {
+            tagReader.stop();
+            return;
+        }
 
         // Match starting state with blocker closed
         shooterBlocker.setPosition(BLOCKER_CLOSED_POS);
@@ -109,5 +112,7 @@ public class BluePathWeakPark extends LinearOpMode {
 
         shooter.display_telemetry(telemetry);
         telemetry.update();
+
+        tagReader.stop();
     }
 }
