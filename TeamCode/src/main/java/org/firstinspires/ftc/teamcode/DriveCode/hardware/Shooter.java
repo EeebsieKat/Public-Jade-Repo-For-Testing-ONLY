@@ -43,7 +43,7 @@ public class Shooter {
         prevXButton = currentX;
 
         if (isShooting) {
-            power = 1200;
+            power = 1200; //TODO: Tune this to our new shooter!
         } else {
             power = 0;
         }
