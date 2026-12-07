@@ -6,11 +6,9 @@ import com.qualcomm.robotcore.hardware.Gamepad;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
+import org.firstinspires.ftc.teamcode.RobotConstants;
 
 public class LiftarmThing {
-    public static double SERVO_POWER = 1.0;
-    public static boolean INVERT_SERVO = false;
-    public static boolean INVERT_LIMITS = false;
 
     HardwareMap hardwareMap;
     private CRServo leftservo;
@@ -53,7 +51,7 @@ public class LiftarmThing {
             boolean fwdPressed = !forwardLimit.getState();
             boolean revPressed = !reverseLimit.getState();
 
-            if (INVERT_LIMITS) {
+            if (RobotConstants.LiftarmConstants.INVERT_LIMITS) {
                 boolean tmp = fwdPressed; fwdPressed = revPressed; revPressed = tmp;
             }
 
@@ -69,8 +67,8 @@ public class LiftarmThing {
 
     private void start() {
         isMoving = true;
-        double power = currentDirectionForward ? SERVO_POWER : -SERVO_POWER;
-        if (INVERT_SERVO) power = -power;
+        double power = currentDirectionForward ? RobotConstants.LiftarmConstants.SERVO_POWER : -RobotConstants.LiftarmConstants.SERVO_POWER;
+        if (RobotConstants.LiftarmConstants.INVERT_SERVO) power = -power;
         leftservo.setPower(power);
         rightservo.setPower(power);
     }

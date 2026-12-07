@@ -17,6 +17,7 @@ import org.firstinspires.ftc.teamcode.DriveCode.hardware.IntakeTransfer;
 import org.firstinspires.ftc.teamcode.DriveCode.hardware.Shooter;
 import org.firstinspires.ftc.teamcode.DriveCode.subsystems.LimelightTagReader;
 import org.firstinspires.ftc.teamcode.MecanumDrive;
+import org.firstinspires.ftc.teamcode.RobotConstants;
 
 import java.util.Arrays;
 
@@ -107,7 +108,7 @@ public class WeakPathParkLeft extends LinearOpMode {
         @Override
         public boolean run(TelemetryPacket packet) {
             blocker.setPosition(BLOCKER_OPEN_POS);
-            intakeTransfer.setPower(IntakeTransfer.SPEED);
+            intakeTransfer.setPower(RobotConstants.IntakeTransferConstants.SPEED);
             shooter.display_telemetry(telemetry);
             telemetry.update();
             return false;

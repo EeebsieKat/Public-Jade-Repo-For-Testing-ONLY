@@ -1,6 +1,5 @@
 package org.firstinspires.ftc.teamcode.DriveCode.hardware;
 
-import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.hardware.Gamepad;
 import com.qualcomm.robotcore.hardware.HardwareMap;
@@ -9,11 +8,9 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
+import org.firstinspires.ftc.teamcode.RobotConstants;
 
-@Config
 public class Odometry {
-    public static double X_OFFSET = 106.0; // mm from center of rotation
-    public static double Y_OFFSET = 150.0; // mm from center of rotation
 
     HardwareMap hardwareMap;
     private GoBildaPinpointDriver odo;
@@ -27,7 +24,7 @@ public class Odometry {
 
         odo = this.hardwareMap.get(GoBildaPinpointDriver.class, "odo");
 
-        odo.setOffsets(X_OFFSET, Y_OFFSET, DistanceUnit.MM);
+        odo.setOffsets(RobotConstants.OdometryConstants.X_OFFSET, RobotConstants.OdometryConstants.Y_OFFSET, DistanceUnit.MM);
         odo.setEncoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_SWINGARM_POD);
 
         odo.setEncoderDirections(

@@ -7,10 +7,9 @@ import com.qualcomm.robotcore.hardware.Gamepad;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.MecanumDrive;
+import org.firstinspires.ftc.teamcode.RobotConstants;
 
 public class Wheels {
-    public static double WHEELS_SLOW_MODE_PERCENT = 0.33;
-
     // During a strafe, CROSS_GAIN trims forward/backward creep (power per inch/sec).
     private static final double CROSS_GAIN = 0.018;
     // Clockwise trim per rad/sec of unwanted counterclockwise rotation.
@@ -77,7 +76,7 @@ public class Wheels {
         double br = forward - turn + right;
         double peak = Math.max(Math.max(Math.abs(fl), Math.abs(fr)),
                 Math.max(Math.abs(bl), Math.abs(br)));
-        double scale = (pad.right_bumper ? WHEELS_SLOW_MODE_PERCENT : 1.0)
+        double scale = (pad.right_bumper ? RobotConstants.WheelsConstants.WHEELS_SLOW_MODE_PERCENT : 1.0)
                 / Math.max(1.0, peak);
         writePowers(fl * scale, fr * scale, bl * scale, br * scale);
     }

@@ -7,6 +7,7 @@ import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
+import org.firstinspires.ftc.teamcode.RobotConstants;
 
 import java.util.Collections;
 import java.util.HashSet;
@@ -22,11 +23,6 @@ public class LimelightTagReader {
         CLOSED,           // green
         LOCKED
     }
-
-    public static int GREEN_MIN_TAGS = 4;
-    public static int YELLOW_MIN_TAGS = 2;
-    public static double GREEN_TX_DEG = 2.0;
-    public static double YELLOW_TX_DEG = 6.0;
 
     private final Limelight3A limelight;
 
@@ -94,10 +90,10 @@ public class LimelightTagReader {
     public Alignment getAlignment() {
         int count = getVisibleTagCount();
 
-        if (count >= GREEN_MIN_TAGS) {
+        if (count >= RobotConstants.LimelightTagReaderConstants.GREEN_MIN_TAGS) {
             return Alignment.LOCKED;
         }
-        if (count >= YELLOW_MIN_TAGS) {
+        if (count >= RobotConstants.LimelightTagReaderConstants.YELLOW_MIN_TAGS) {
             return Alignment.MARGINAL;
         }
         return Alignment.NO_TARGET_OR_BAD;

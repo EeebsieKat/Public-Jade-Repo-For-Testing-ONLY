@@ -1,18 +1,11 @@
 package org.firstinspires.ftc.teamcode.DriveCode.subsystems;
 
-import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.ElapsedTime; // Added for time tracking
+import org.firstinspires.ftc.teamcode.RobotConstants;
 
-@Config
 public class IndicatorLightsPrism {
-    public static double POS_OFF = 0.0;
-    public static double POS_RED = 0.321;
-    public static double POS_YELLOW = 0.367;
-    public static double POS_GREEN = 0.46;
-    public static double POS_CLOSED = 0.666;
-
     private static final double GOBILDA_MIN_US = 500;
     private static final double GOBILDA_MAX_US = 2500;
     private static final double SDK_MIN_US = 600;
@@ -22,7 +15,7 @@ public class IndicatorLightsPrism {
 
     // Timer and state tracking variables
     private final ElapsedTime colorTimer = new ElapsedTime();
-    private double currentTargetGoBildaPos = POS_RED;
+    private double currentTargetGoBildaPos = RobotConstants.IndicatorLightsConstants.POS_RED;
     private static final double HOLD_DURATION_SECONDS = 1.0;
 
     public IndicatorLightsPrism(HardwareMap hardware, String driverName) {
@@ -40,17 +33,17 @@ public class IndicatorLightsPrism {
         double desiredPos;
         switch (alignment) {
             case LOCKED:
-                desiredPos = POS_GREEN;
+                desiredPos = RobotConstants.IndicatorLightsConstants.POS_GREEN;
                 break;
             case MARGINAL:
-                desiredPos = POS_YELLOW;
+                desiredPos = RobotConstants.IndicatorLightsConstants.POS_YELLOW;
                 break;
             case CLOSED:
-                desiredPos = POS_CLOSED;
+                desiredPos = RobotConstants.IndicatorLightsConstants.POS_CLOSED;
                 break;
             case NO_TARGET_OR_BAD:
             default:
-                desiredPos = POS_RED;
+                desiredPos = RobotConstants.IndicatorLightsConstants.POS_RED;
                 break;
         }
 
@@ -71,9 +64,9 @@ public class IndicatorLightsPrism {
     }
 
     public void off() {
-        currentTargetGoBildaPos = POS_OFF;
+        currentTargetGoBildaPos = RobotConstants.IndicatorLightsConstants.POS_OFF;
         colorTimer.reset();
-        setBoth(POS_OFF);
+        setBoth(RobotConstants.IndicatorLightsConstants.POS_OFF);
     }
 
     public void setBoth(double goBildaPos) {
