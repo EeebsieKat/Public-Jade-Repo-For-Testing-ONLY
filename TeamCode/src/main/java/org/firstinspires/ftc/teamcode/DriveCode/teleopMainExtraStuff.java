@@ -129,7 +129,7 @@ public class teleopMainExtraStuff extends LinearOpMode {
             shooter.update(gamepad2);
 
             // If the shooter is currently active (power > 0), override with our tuned velocity
-            if (RobotConstants.ShooterConstants.POWER > 0) {
+            if (RobotConstants.ShooterConstants.TARGET_VELOCITY > 0) {
                 shooter.setVelocity(targetShooterVelocity);
             }
             // ---------------------------------------------

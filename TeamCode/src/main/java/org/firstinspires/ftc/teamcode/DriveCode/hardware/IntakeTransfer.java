@@ -65,7 +65,7 @@ public class IntakeTransfer {
         } else if (reverseButton) {
             intakePower = -RobotConstants.IntakeTransferConstants.SPEED * 0.5;
             bottomTransferPower = -RobotConstants.IntakeTransferConstants.SPEED * 0.5;
-            topTransferPower = 0.0;
+            topTransferPower = -RobotConstants.IntakeTransferConstants.SERVO_RUNNING_POWER;
             isIntakeIntaking = false;
         } else {
             intakePower = 0.0;

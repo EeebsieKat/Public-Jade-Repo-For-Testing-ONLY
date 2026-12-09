@@ -27,11 +27,12 @@ public class RobotConstants {
 
     @Config
     public static class ShooterConstants {
-        public static double SPEED = 0.6;
         public static boolean MOTOR_REVERSED = false;
-        public static long POWER = 0;
-        public static long SHOOTER_RAMP_SPEED = 1462;
-
+        public static double TARGET_VELOCITY = 1400.0;
+        public static double P = 15.0;
+        public static double I = 0.1;
+        public static double D = 0.0;
+        public static double F = 15.0;
     }
 
     @Config

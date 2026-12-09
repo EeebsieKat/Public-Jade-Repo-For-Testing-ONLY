@@ -20,18 +20,20 @@ import org.firstinspires.ftc.teamcode.MecanumDrive;
 import org.firstinspires.ftc.teamcode.RobotConstants;
 
 import java.util.Arrays;
+import java.util.Locale;
 
 @Config
 @Autonomous(name = "Weak Path Park Left")
 public class WeakPathParkLeft extends LinearOpMode {
     // --- Tuning and Hardware Constants ---
-    public static double SHOOTER_TARGET_VELOCITY = 1200.0;
+    public static double SHOOTER_TARGET_VELOCITY = RobotConstants.ShooterConstants.TARGET_VELOCITY;
     public static double BLOCKER_CLOSED_POS = 0.2;
     public static double BLOCKER_OPEN_POS = 0.8;
 
-    public static double TAG_WAIT_TIMEOUT_SEC = 3.0;
+    public static int REQUIRED_TAGS = 3;
+    public static double TAG_WAIT_TIMEOUT_SEC = 15.0;
     public static double SPIN_UP_SEC = 1.5;
-    public static double SHOOT_SEC = 5.0;
+    public static double SHOOT_SEC = 3.0;
 
     // --- Path constants (degrees, inches) ---
     private static final double START_X = 62.0;
@@ -41,52 +43,143 @@ public class WeakPathParkLeft extends LinearOpMode {
     private static final double FIRST_MOVE_DIST = 20.0;
     private static final double FIRST_TURN_DEG = -90.0;
     private static final double SECOND_MOVE_DIST = 50.0;
-    private static final double PARK_TURN_DEG = 0.0;
+    private static final double PARK_TURN_DEG = -0.1;
     private static final double PARK_DX = -16.0;
     private static final double PARK_DY = 0.0;
+
+    // ------------------------------------------------------------------
+    // Debug helper action
+    // ------------------------------------------------------------------
+
+    /** Logs a one-shot step label and elapsed auto runtime for easier log/telemetry tracing. */
+    private static class DebugStepAction implements Action {
+        private final String stepName;
+        private final Telemetry telemetry;
+        private final long autoStartNanos;
+
+        DebugStepAction(String stepName, Telemetry telemetry, long autoStartNanos) {
+            this.stepName = stepName;
+            this.telemetry = telemetry;
+            this.autoStartNanos = autoStartNanos;
+        }
+
+        @Override
+        public boolean run(TelemetryPacket packet) {
+            double autoSec = (System.nanoTime() - autoStartNanos) / 1e9;
+            telemetry.addData("[DBG] CurrentStep", stepName);
+            telemetry.addData("[DBG] AutoElapsedSec", "%.2fs", autoSec);
+            telemetry.update();
+            return false;
+        }
+    }
 
     // ------------------------------------------------------------------
     // Named actions
     // ------------------------------------------------------------------
 
+    /** Sets shooter target velocity. One-shot. */
+    private static class SpinUpShooterAction implements Action {
+        private final Shooter shooter;
+        private final double targetVelocity;
+        private final Telemetry telemetry;
+        private final long autoStartNanos;
+
+        SpinUpShooterAction(Shooter shooter, double targetVelocity,
+                            Telemetry telemetry, long autoStartNanos) {
+            this.shooter = shooter;
+            this.targetVelocity = targetVelocity;
+            this.telemetry = telemetry;
+            this.autoStartNanos = autoStartNanos;
+        }
+
+        @Override
+        public boolean run(TelemetryPacket packet) {
+            double autoSec = (System.nanoTime() - autoStartNanos) / 1e9;
+            shooter.setVelocity(targetVelocity);
+
+            telemetry.addData("[DBG] CurrentStep", "1_SPIN_UP_MOTOR");
+            telemetry.addData("[DBG] AutoElapsedSec", "%.2fs", autoSec);
+            telemetry.addData("[DBG] TargetShooterVel", "%.1f", targetVelocity);
+            shooter.display_telemetry(telemetry);
+            telemetry.update();
+            return false;
+        }
+    }
+
     /**
-     * Spins up the shooter and waits until a tag is visible or the timeout expires.
+     * Keeps the shooter spinning and waits until at least requiredTags are visible
+     * or the timeout expires.
      * Road Runner convention: run() returns true while still running, false when done.
      */
     private static class WaitForTagAction implements Action {
         private final LimelightTagReader tagReader;
         private final Shooter shooter;
         private final Telemetry telemetry;
+        private final int requiredTags;
         private final double timeoutSeconds;
+        private final long autoStartNanos;
+
         private long startNanos = -1;
+        private int loopCount = 0;
+        private String lastExitReason = "NOT_STARTED";
 
         WaitForTagAction(LimelightTagReader tagReader, Shooter shooter,
-                         Telemetry telemetry, double timeoutSeconds) {
+                         Telemetry telemetry, int requiredTags, double timeoutSeconds,
+                         long autoStartNanos) {
             this.tagReader = tagReader;
             this.shooter = shooter;
             this.telemetry = telemetry;
+            this.requiredTags = Math.max(1, requiredTags);
             this.timeoutSeconds = timeoutSeconds;
+            this.autoStartNanos = autoStartNanos;
         }
 
         @Override
         public boolean run(TelemetryPacket packet) {
+            loopCount++;
             if (startNanos < 0) {
                 startNanos = System.nanoTime();
             }
-            double elapsed = (System.nanoTime() - startNanos) / 1e9;
+
+            long now = System.nanoTime();
+            double elapsed = (now - startNanos) / 1e9;
+            double autoElapsed = (now - autoStartNanos) / 1e9;
 
             shooter.setVelocity(SHOOTER_TARGET_VELOCITY);
 
-            boolean tagSeen = tagReader.hasTag();
+            int visibleTags = tagReader.getVisibleTagCount();
+            boolean tagsReady = visibleTags >= requiredTags;
             boolean timedOut = elapsed >= timeoutSeconds;
+            boolean keepRunning = !tagsReady && !timedOut;
+
+            if (tagsReady && timedOut) {
+                lastExitReason = "BOTH_TAGS_AND_TIMEOUT";
+            } else if (tagsReady) {
+                lastExitReason = "MIN_TAGS_SEEN_EARLY";
+            } else if (timedOut) {
+                lastExitReason = "TIMED_OUT";
+            } else {
+                lastExitReason = "WAITING";
+            }
+
+            telemetry.addData("[DBG] CurrentStep", "2_WAIT_FOR_TAG");
+            telemetry.addData("[DBG] AutoElapsedSec", "%.2fs", autoElapsed);
+            telemetry.addData("[DBG] WaitLoops", loopCount);
+            telemetry.addData("[DBG] RequiredTags", requiredTags);
+            telemetry.addData("[DBG] VisibleTags", visibleTags);
+            telemetry.addData("[DBG] ConfiguredTimeoutSec", "%.2fs", timeoutSeconds);
+            telemetry.addData("[DBG] TargetShooterVel", "%.1f", SHOOTER_TARGET_VELOCITY);
+            telemetry.addData("Tag wait", "%.2fs / %.2fs (tags: %d/%d, ready: %b)",
+                    elapsed, timeoutSeconds, visibleTags, requiredTags, tagsReady);
+            telemetry.addData("ExitReason", "%s (elapsed=%.2fs, loop=%d)",
+                    lastExitReason, elapsed, loopCount);
 
             tagReader.addTelemetry(telemetry);
+            tagReader.addFiducialDetailsTelemetry(telemetry);
             shooter.display_telemetry(telemetry);
-            telemetry.addData("Tag wait", "%.1fs / %.1fs (seen: %b)",
-                    elapsed, timeoutSeconds, tagSeen);
             telemetry.update();
 
-            return !tagSeen && !timedOut;
+            return keepRunning;
         }
     }
 
@@ -96,19 +189,27 @@ public class WeakPathParkLeft extends LinearOpMode {
         private final IntakeTransfer intakeTransfer;
         private final Shooter shooter;
         private final Telemetry telemetry;
+        private final long autoStartNanos;
 
         StartFeedingAction(Servo blocker, IntakeTransfer intakeTransfer,
-                           Shooter shooter, Telemetry telemetry) {
+                           Shooter shooter, Telemetry telemetry, long autoStartNanos) {
             this.blocker = blocker;
             this.intakeTransfer = intakeTransfer;
             this.shooter = shooter;
             this.telemetry = telemetry;
+            this.autoStartNanos = autoStartNanos;
         }
 
         @Override
         public boolean run(TelemetryPacket packet) {
+            double autoSec = (System.nanoTime() - autoStartNanos) / 1e9;
             blocker.setPosition(BLOCKER_OPEN_POS);
             intakeTransfer.setPower(RobotConstants.IntakeTransferConstants.SPEED);
+
+            telemetry.addData("[DBG] CurrentStep", "3_START_FEEDING");
+            telemetry.addData("[DBG] AutoElapsedSec", "%.2fs", autoSec);
+            telemetry.addData("[DBG] BlockerPosSet", "%.2f", BLOCKER_OPEN_POS);
+            telemetry.addData("[DBG] IntakePowerSet", "%.2f", RobotConstants.IntakeTransferConstants.SPEED);
             shooter.display_telemetry(telemetry);
             telemetry.update();
             return false;
@@ -121,20 +222,27 @@ public class WeakPathParkLeft extends LinearOpMode {
         private final IntakeTransfer intakeTransfer;
         private final Shooter shooter;
         private final Telemetry telemetry;
+        private final long autoStartNanos;
 
         StopShootingAction(Servo blocker, IntakeTransfer intakeTransfer,
-                           Shooter shooter, Telemetry telemetry) {
+                           Shooter shooter, Telemetry telemetry, long autoStartNanos) {
             this.blocker = blocker;
             this.intakeTransfer = intakeTransfer;
             this.shooter = shooter;
             this.telemetry = telemetry;
+            this.autoStartNanos = autoStartNanos;
         }
 
         @Override
         public boolean run(TelemetryPacket packet) {
+            double autoSec = (System.nanoTime() - autoStartNanos) / 1e9;
             intakeTransfer.setPower(0.0);
             shooter.setVelocity(0.0);
             blocker.setPosition(BLOCKER_CLOSED_POS);
+
+            telemetry.addData("[DBG] CurrentStep", "4_STOP_SHOOTING");
+            telemetry.addData("[DBG] AutoElapsedSec", "%.2fs", autoSec);
+            telemetry.addData("[DBG] BlockerPosSet", "%.2f", BLOCKER_CLOSED_POS);
             shooter.display_telemetry(telemetry);
             telemetry.update();
             return false;
@@ -147,6 +255,8 @@ public class WeakPathParkLeft extends LinearOpMode {
 
     @Override
     public void runOpMode() {
+        telemetry.setMsTransmissionInterval(50);
+
         // --- Initialization Phase ---
         Pose2d initialPose = new Pose2d(START_X, START_Y, Math.toRadians(START_HEADING_DEG));
 
@@ -157,15 +267,6 @@ public class WeakPathParkLeft extends LinearOpMode {
 
         LimelightTagReader tagReader = new LimelightTagReader(hardwareMap, "awesome_sauce_apriltags");
         tagReader.start();
-
-        // --- Action Sequence 1: Wait for tag, then shoot ---
-        Action waitAndShoot = new SequentialAction(Arrays.<Action>asList(
-                new WaitForTagAction(tagReader, shooter, telemetry, TAG_WAIT_TIMEOUT_SEC),
-                new SleepAction(SPIN_UP_SEC),
-                new StartFeedingAction(shooterBlocker, intakeTransfer, shooter, telemetry),
-                new SleepAction(SHOOT_SEC),
-                new StopShootingAction(shooterBlocker, intakeTransfer, shooter, telemetry)
-        ));
 
         // --- Trajectory math (single source of truth for headings) ---
         double startHeadingRad = Math.toRadians(START_HEADING_DEG);
@@ -179,41 +280,80 @@ public class WeakPathParkLeft extends LinearOpMode {
         double xFinal = xAfterFirstMove + SECOND_MOVE_DIST * Math.cos(headingAfterTurnRad);
         double yFinal = yAfterFirstMove + SECOND_MOVE_DIST * Math.sin(headingAfterTurnRad);
 
-        // --- Action Sequence 2: Movement after shooting ---
-        Action afterShoot = drive.actionBuilder(initialPose)
-                .strafeTo(new Vector2d(xAfterFirstMove, yAfterFirstMove))
-                .turn(Math.toRadians(FIRST_TURN_DEG))
-                .strafeTo(new Vector2d(xFinal, yFinal))
-                .build();
-
-        // --- Action Sequence 3: Final parking ---
-        // Starts from the real end pose of afterShoot (same heading the turn produced)
-        Action lastStrafeToPark = drive.actionBuilder(new Pose2d(xFinal, yFinal, headingAfterTurnRad))
-                .turn(Math.toRadians(PARK_TURN_DEG))
-                .strafeTo(new Vector2d(xFinal + PARK_DX, yFinal + PARK_DY))
-                .build();
-
-        Action fullAuto = new SequentialAction(Arrays.<Action>asList(
-                waitAndShoot,
-                afterShoot,
-                lastStrafeToPark
-        ));
-
+        telemetry.addData("[DBG] InitPose", String.format(Locale.US, "(%.1f, %.1f, %.1f deg)",
+                START_X, START_Y, START_HEADING_DEG));
+        telemetry.addData("[DBG] AfterMove1", String.format(Locale.US, "(%.1f, %.1f)",
+                xAfterFirstMove, yAfterFirstMove));
+        telemetry.addData("[DBG] FinalPose", String.format(Locale.US, "(%.1f, %.1f, %.1f deg)",
+                xFinal, yFinal, Math.toDegrees(headingAfterTurnRad)));
+        telemetry.addData("[DBG] ParkTarget", String.format(Locale.US, "(%.1f, %.1f)",
+                xFinal + PARK_DX, yFinal + PARK_DY));
+        telemetry.addData("[DBG] Status", "INIT_COMPLETE - Waiting for Start");
+        tagReader.addTelemetry(telemetry);
         shooter.display_telemetry(telemetry);
         telemetry.update();
 
         waitForStart();
 
         if (isStopRequested()) {
+            telemetry.addData("[DBG] Status", "STOP_REQUESTED_DURING_INIT");
+            telemetry.update();
             tagReader.stop();
             return;
         }
 
+        long autoStartNanos = System.nanoTime();
+
+        // 1. Spin up shooter motor
+        Action spinUpMotor = new SequentialAction(Arrays.<Action>asList(
+                new SpinUpShooterAction(shooter, SHOOTER_TARGET_VELOCITY, telemetry, autoStartNanos),
+                new DebugStepAction("1_SPIN_UP_SLEEP(" + SPIN_UP_SEC + "s)", telemetry, autoStartNanos),
+                new SleepAction(SPIN_UP_SEC)
+        ));
+
+        // 2. Wait for AprilTags (15s timeout)
+        Action waitForTags = new WaitForTagAction(
+                tagReader, shooter, telemetry, REQUIRED_TAGS, TAG_WAIT_TIMEOUT_SEC, autoStartNanos
+        );
+
+        // 3. Shoot for 3s
+        Action shootBalls = new SequentialAction(Arrays.<Action>asList(
+                new StartFeedingAction(shooterBlocker, intakeTransfer, shooter, telemetry, autoStartNanos),
+                new DebugStepAction("3_SHOOT_SLEEP(" + SHOOT_SEC + "s)", telemetry, autoStartNanos),
+                new SleepAction(SHOOT_SEC),
+                new StopShootingAction(shooterBlocker, intakeTransfer, shooter, telemetry, autoStartNanos)
+        ));
+
+        // 4. Go park
+        Action goPark = new SequentialAction(Arrays.<Action>asList(
+                new DebugStepAction("5_PARK_DRIVE", telemetry, autoStartNanos),
+                drive.actionBuilder(initialPose)
+                        .strafeTo(new Vector2d(xAfterFirstMove, yAfterFirstMove))
+                        .turn(Math.toRadians(FIRST_TURN_DEG))
+                        .strafeTo(new Vector2d(xFinal, yFinal))
+                        .turn(Math.toRadians(PARK_TURN_DEG))
+                        .strafeTo(new Vector2d(xFinal + PARK_DX, yFinal + PARK_DY))
+                        .build()
+        ));
+
+        Action fullAuto = new SequentialAction(Arrays.<Action>asList(
+                spinUpMotor,
+                waitForTags,
+                shootBalls,
+                goPark
+        ));
+
         shooterBlocker.setPosition(BLOCKER_CLOSED_POS);
+        telemetry.addData("[DBG] Status", "AUTO_RUNNING");
+        telemetry.update();
 
         Actions.runBlocking(fullAuto);
 
+        double totalAutoSec = (System.nanoTime() - autoStartNanos) / 1e9;
+        telemetry.addData("[DBG] CurrentStep", "6_DONE");
+        telemetry.addData("[DBG] TotalAutoDurationSec", "%.2fs", totalAutoSec);
         shooter.display_telemetry(telemetry);
+        tagReader.addTelemetry(telemetry);
         telemetry.update();
 
         tagReader.stop();

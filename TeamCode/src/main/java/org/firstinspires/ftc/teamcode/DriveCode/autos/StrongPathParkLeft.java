@@ -21,26 +21,23 @@ import org.firstinspires.ftc.teamcode.RobotConstants;
 import java.util.Arrays;
 
 @Config
-@Autonomous(name = "StrongPathParkLeft")
+@Autonomous(name = "Strong Path Park Left")
 public class StrongPathParkLeft extends LinearOpMode {
-    public static double SHOOTER_TARGET_VELOCITY = 1200.0;
+    public static double SHOOTER_TARGET_VELOCITY = RobotConstants.ShooterConstants.TARGET_VELOCITY;
     public static double BLOCKER_CLOSED_POS = 0.2;
     public static double BLOCKER_OPEN_POS = 0.8;
 
     public static double SPIN_UP_SEC = 4.0;
     public static double SHOOT_SEC = 5.0;
+    public static double PRE_PARK_STRAFE_LEFT_IN = 6.0;
 
     private static final double START_X = -60.0;
     private static final double START_Y = 12.0;
     private static final double START_HEADING_DEG = 0.0;
 
-    private static final double SHOOT_X = -60.0;
-    private static final double SHOOT_Y = 27.0;
-    private static final double SHOOT_TURN_DEG = -25.0;
-
-    private static final double PARK_TURN_DEG = 27.0;
+    private static final double PARK_TURN_DEG = -5.0;
     private static final double FINAL_PARK_X = 26.0;
-    private static final double FINAL_PARK_Y = 52.0;
+    private static final double FINAL_PARK_Y = 48.0;
 
     private static class StartShooterAction implements Action {
         private final Shooter shooter;
@@ -118,11 +115,6 @@ public class StrongPathParkLeft extends LinearOpMode {
         IntakeTransfer intakeTransfer = new IntakeTransfer(hardwareMap);
         Servo shooterBlocker = hardwareMap.get(Servo.class, "shooterBlocker");
 
-        Action moveToShoot = drive.actionBuilder(initialPose)
-                .strafeTo(new Vector2d(SHOOT_X, SHOOT_Y))
-                .turn(Math.toRadians(SHOOT_TURN_DEG))
-                .build();
-
         Action shootAction = new SequentialAction(Arrays.<Action>asList(
                 new StartShooterAction(shooter, telemetry),
                 new SleepAction(SPIN_UP_SEC),
@@ -131,16 +123,15 @@ public class StrongPathParkLeft extends LinearOpMode {
                 new StopShootingAction(shooterBlocker, intakeTransfer, shooter, telemetry)
         ));
 
-        double headingAfterShootRad = Math.toRadians(START_HEADING_DEG + SHOOT_TURN_DEG);
-        Pose2d poseAfterShoot = new Pose2d(SHOOT_X, SHOOT_Y, headingAfterShootRad);
+        Pose2d poseAfterShoot = initialPose;
 
         Action parkAction = drive.actionBuilder(poseAfterShoot)
+                .strafeTo(new Vector2d(START_X, START_Y + PRE_PARK_STRAFE_LEFT_IN))
                 .turn(Math.toRadians(PARK_TURN_DEG))
                 .strafeTo(new Vector2d(FINAL_PARK_X, FINAL_PARK_Y + 8))
                 .build();
 
         Action fullAuto = new SequentialAction(Arrays.<Action>asList(
-                moveToShoot,
                 shootAction,
                 parkAction
         ));

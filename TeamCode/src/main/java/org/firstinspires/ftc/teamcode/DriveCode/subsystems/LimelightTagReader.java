@@ -49,6 +49,11 @@ public class LimelightTagReader {
             return Collections.emptyList();
         }
 
+        // Reject stale cached frames (> 250ms old) or wrong pipeline frames
+        if (result.getStaleness() > 250 || result.getPipelineIndex() != 0) {
+            return Collections.emptyList();
+        }
+
         List<LLResultTypes.FiducialResult> tags = result.getFiducialResults();
         if (tags == null) {
             return Collections.emptyList();
@@ -57,7 +62,11 @@ public class LimelightTagReader {
     }
 
     public boolean hasTag() {
-        return getVisibleTagCount() >= 1;
+        return hasMinTags(1);
+    }
+
+    public boolean hasMinTags(int minTags) {
+        return getVisibleTagCount() >= minTags;
     }
 
     public int getVisibleTagCount() {
@@ -131,5 +140,55 @@ public class LimelightTagReader {
         }
 
         telemetry.addData("AprilTags", output.toString());
+    }
+
+    public void addFiducialDetailsTelemetry(Telemetry telemetry) {
+        LLResult result = limelight.getLatestResult();
+        if (result == null) {
+            telemetry.addData("[LL Fiducials]", "LLResult is null");
+            return;
+        }
+        if (!result.isValid()) {
+            telemetry.addData("[LL Fiducials]", "LLResult invalid (pipe=%d, stale=%.1fms)",
+                    result.getPipelineIndex(), (double) result.getStaleness());
+            return;
+        }
+
+        List<LLResultTypes.FiducialResult> tags = result.getFiducialResults();
+        if (tags == null || tags.isEmpty()) {
+            telemetry.addData("[LL Fiducials]", "0 fiducials detected");
+            return;
+        }
+
+        telemetry.addData("[LL Fiducials] Count", tags.size());
+        for (int i = 0; i < tags.size(); i++) {
+            LLResultTypes.FiducialResult tag = tags.get(i);
+            String poseInfo = "pose=null";
+            if (tag.getTargetPoseCameraSpace() != null) {
+                poseInfo = String.format(
+                        Locale.US,
+                        "camSpace=(x=%.2fm, y=%.2fm, z=%.2fm, yaw=%.1f°)",
+                        tag.getTargetPoseCameraSpace().getPosition().x,
+                        tag.getTargetPoseCameraSpace().getPosition().y,
+                        tag.getTargetPoseCameraSpace().getPosition().z,
+                        tag.getTargetPoseCameraSpace().getOrientation().getYaw()
+                );
+            }
+
+            telemetry.addData(
+                    String.format(Locale.US, "[LL Tag #%d | ID %d]", i, tag.getFiducialId()),
+                    String.format(
+                            Locale.US,
+                            "fam=%s | tx=%.2f° ty=%.2f° | txNC=%.2f° tyNC=%.2f° | area=%.2f%% | %s",
+                            tag.getFamily(),
+                            tag.getTargetXDegrees(),
+                            tag.getTargetYDegrees(),
+                            tag.getTargetXDegreesNoCrosshair(),
+                            tag.getTargetYDegreesNoCrosshair(),
+                            tag.getTargetArea(),
+                            poseInfo
+                    )
+            );
+        }
     }
 }
