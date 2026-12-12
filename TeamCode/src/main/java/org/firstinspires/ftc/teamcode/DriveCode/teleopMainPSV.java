@@ -6,7 +6,7 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.DriveCode.hardware.IntakeTransfer;
-import org.firstinspires.ftc.teamcode.DriveCode.hardware.Shooter;
+import org.firstinspires.ftc.teamcode.DriveCode.hardware.PollenArms;
 import org.firstinspires.ftc.teamcode.DriveCode.hardware.ShooterPSV;
 import org.firstinspires.ftc.teamcode.DriveCode.hardware.Wheels;
 import org.firstinspires.ftc.teamcode.DriveCode.subsystems.IndicatorLightsPrism;
@@ -20,7 +20,7 @@ public class teleopMainPSV extends LinearOpMode {
     Wheels wheels;
     IntakeTransfer intakeTransfer;
     ShooterPSV shooter;
-    // LiftarmThing liftarmThing;
+    PollenArms pollenArms;
     private LimelightTagReader tagReader;
     private IndicatorLightsPrism lights;
 
@@ -34,7 +34,7 @@ public class teleopMainPSV extends LinearOpMode {
         wheels = new Wheels(hardwareMap);
         intakeTransfer = new IntakeTransfer(hardwareMap);
         shooter = new ShooterPSV(hardwareMap);
-        // liftarmThing = new LiftarmThing(hardwareMap);
+        pollenArms = new PollenArms(hardwareMap);
 
         tagReader = new LimelightTagReader(hardwareMap, RobotConstants.TeleopConstants.TAG_READER_NAME);
         lights = new IndicatorLightsPrism(hardwareMap, RobotConstants.TeleopConstants.INDICATOR_LIGHTS_NAME);
@@ -67,15 +67,15 @@ public class teleopMainPSV extends LinearOpMode {
 
             wheels.TeleOP_Drive(gamepad1);
             if (!isReverseIntakeActive) {
-                intakeTransfer.update(gamepad2);
+                intakeTransfer.update(gamepad2, false);
             }
             shooter.update(gamepad2);
-            // liftarmThing.update(gamepad2);
+            pollenArms.update(gamepad2);
 
             wheels.display_telemetry(telemetry);
             intakeTransfer.display_telemetry(telemetry);
             shooter.display_telemetry(telemetry);
-            // liftarmThing.display_telemetry(telemetry);
+            pollenArms.display_telemetry(telemetry);
             telemetry.addData("Tags visible", tagReader.getVisibleTagCount());
             tagReader.addTelemetry(telemetry);
             telemetry.update();

@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.DriveCode;
 
 import com.acmerobotics.dashboard.config.Config;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.Servo;
@@ -13,6 +14,7 @@ import org.firstinspires.ftc.teamcode.DriveCode.subsystems.IndicatorLightsPrism;
 import org.firstinspires.ftc.teamcode.DriveCode.subsystems.LimelightTagReader;
 import org.firstinspires.ftc.teamcode.RobotConstants;
 
+@Disabled
 @Config
 @TeleOp(name = "Teleop Main Extra Stuff", group = "1")
 public class teleopMainExtraStuff extends LinearOpMode {
@@ -105,7 +107,7 @@ public class teleopMainExtraStuff extends LinearOpMode {
 
             wheels.TeleOP_Drive(gamepad1);
             if (!isReverseIntakeActive) {
-                intakeTransfer.update(gamepad2);
+                intakeTransfer.update(gamepad2, false);
             }
 
             // --- Shooter Trigger Speed Adjustment Logic ---

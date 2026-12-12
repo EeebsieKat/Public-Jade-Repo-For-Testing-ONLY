@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.DriveCode;
 
 import com.acmerobotics.dashboard.config.Config;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.util.ElapsedTime;
@@ -12,6 +13,7 @@ import org.firstinspires.ftc.teamcode.DriveCode.subsystems.IndicatorLightsPrism;
 import org.firstinspires.ftc.teamcode.DriveCode.subsystems.LimelightTagReader;
 import org.firstinspires.ftc.teamcode.RobotConstants;
 
+@Disabled
 @Config
 @TeleOp(name = "Teleop Main", group = "1")
 public class teleopMain extends LinearOpMode {

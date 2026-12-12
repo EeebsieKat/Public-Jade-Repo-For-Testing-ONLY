@@ -5,7 +5,6 @@ import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
 import com.acmerobotics.roadrunner.Action;
 import com.acmerobotics.roadrunner.Pose2d;
 import com.acmerobotics.roadrunner.SequentialAction;
-import com.acmerobotics.roadrunner.SleepAction;
 import com.acmerobotics.roadrunner.Vector2d;
 import com.acmerobotics.roadrunner.ftc.Actions;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
@@ -14,7 +13,7 @@ import com.qualcomm.robotcore.hardware.Servo;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.DriveCode.hardware.IntakeTransfer;
-import org.firstinspires.ftc.teamcode.DriveCode.hardware.Shooter;
+import org.firstinspires.ftc.teamcode.DriveCode.hardware.ShooterPSV;
 import org.firstinspires.ftc.teamcode.DriveCode.subsystems.LimelightTagReader;
 import org.firstinspires.ftc.teamcode.MecanumDrive;
 import org.firstinspires.ftc.teamcode.RobotConstants;
@@ -23,10 +22,10 @@ import java.util.Arrays;
 import java.util.Locale;
 
 @Config
-@Autonomous(name = "Weak Path Park Left")
+@Autonomous(name = "Weak Path Park Left", group = "Left")
 public class WeakPathParkLeft extends LinearOpMode {
     // --- Tuning and Hardware Constants ---
-    public static double SHOOTER_TARGET_VELOCITY = RobotConstants.ShooterConstants.TARGET_VELOCITY;
+    public static double SHOOTER_TARGET_RPM = RobotConstants.ShooterConstants.TARGET_VELOCITY;
     public static double BLOCKER_CLOSED_POS = 0.2;
     public static double BLOCKER_OPEN_POS = 0.8;
 
@@ -77,32 +76,41 @@ public class WeakPathParkLeft extends LinearOpMode {
     // Named actions
     // ------------------------------------------------------------------
 
-    /** Sets shooter target velocity. One-shot. */
+    /** Drives ShooterPSV at targetRPM for durationSec while updating P + FF control each loop. */
     private static class SpinUpShooterAction implements Action {
-        private final Shooter shooter;
-        private final double targetVelocity;
+        private final ShooterPSV shooter;
+        private final double targetRPM;
+        private final double durationSec;
         private final Telemetry telemetry;
         private final long autoStartNanos;
+        private long startNanos = -1;
 
-        SpinUpShooterAction(Shooter shooter, double targetVelocity,
+        SpinUpShooterAction(ShooterPSV shooter, double targetRPM, double durationSec,
                             Telemetry telemetry, long autoStartNanos) {
             this.shooter = shooter;
-            this.targetVelocity = targetVelocity;
+            this.targetRPM = targetRPM;
+            this.durationSec = durationSec;
             this.telemetry = telemetry;
             this.autoStartNanos = autoStartNanos;
         }
 
         @Override
         public boolean run(TelemetryPacket packet) {
-            double autoSec = (System.nanoTime() - autoStartNanos) / 1e9;
-            shooter.setVelocity(targetVelocity);
+            if (startNanos < 0) {
+                startNanos = System.nanoTime();
+            }
+            long now = System.nanoTime();
+            double elapsed = (now - startNanos) / 1e9;
+            double autoSec = (now - autoStartNanos) / 1e9;
+
+            shooter.setMotorRPM(targetRPM);
 
             telemetry.addData("[DBG] CurrentStep", "1_SPIN_UP_MOTOR");
             telemetry.addData("[DBG] AutoElapsedSec", "%.2fs", autoSec);
-            telemetry.addData("[DBG] TargetShooterVel", "%.1f", targetVelocity);
+            telemetry.addData("[DBG] TargetShooterRPM", "%.1f", targetRPM);
             shooter.display_telemetry(telemetry);
             telemetry.update();
-            return false;
+            return elapsed < durationSec;
         }
     }
 
@@ -113,7 +121,7 @@ public class WeakPathParkLeft extends LinearOpMode {
      */
     private static class WaitForTagAction implements Action {
         private final LimelightTagReader tagReader;
-        private final Shooter shooter;
+        private final ShooterPSV shooter;
         private final Telemetry telemetry;
         private final int requiredTags;
         private final double timeoutSeconds;
@@ -123,7 +131,7 @@ public class WeakPathParkLeft extends LinearOpMode {
         private int loopCount = 0;
         private String lastExitReason = "NOT_STARTED";
 
-        WaitForTagAction(LimelightTagReader tagReader, Shooter shooter,
+        WaitForTagAction(LimelightTagReader tagReader, ShooterPSV shooter,
                          Telemetry telemetry, int requiredTags, double timeoutSeconds,
                          long autoStartNanos) {
             this.tagReader = tagReader;
@@ -145,7 +153,7 @@ public class WeakPathParkLeft extends LinearOpMode {
             double elapsed = (now - startNanos) / 1e9;
             double autoElapsed = (now - autoStartNanos) / 1e9;
 
-            shooter.setVelocity(SHOOTER_TARGET_VELOCITY);
+            shooter.setMotorRPM(SHOOTER_TARGET_RPM);
 
             int visibleTags = tagReader.getVisibleTagCount();
             boolean tagsReady = visibleTags >= requiredTags;
@@ -168,7 +176,7 @@ public class WeakPathParkLeft extends LinearOpMode {
             telemetry.addData("[DBG] RequiredTags", requiredTags);
             telemetry.addData("[DBG] VisibleTags", visibleTags);
             telemetry.addData("[DBG] ConfiguredTimeoutSec", "%.2fs", timeoutSeconds);
-            telemetry.addData("[DBG] TargetShooterVel", "%.1f", SHOOTER_TARGET_VELOCITY);
+            telemetry.addData("[DBG] TargetShooterRPM", "%.1f", SHOOTER_TARGET_RPM);
             telemetry.addData("Tag wait", "%.2fs / %.2fs (tags: %d/%d, ready: %b)",
                     elapsed, timeoutSeconds, visibleTags, requiredTags, tagsReady);
             telemetry.addData("ExitReason", "%s (elapsed=%.2fs, loop=%d)",
@@ -183,36 +191,49 @@ public class WeakPathParkLeft extends LinearOpMode {
         }
     }
 
-    /** Opens the blocker and starts the intake/transfer to feed game pieces. One-shot. */
-    private static class StartFeedingAction implements Action {
+    /** Opens the blocker, starts intake/transfer, and keeps ShooterPSV running for durationSec. */
+    private static class FeedForDurationAction implements Action {
         private final Servo blocker;
         private final IntakeTransfer intakeTransfer;
-        private final Shooter shooter;
+        private final ShooterPSV shooter;
+        private final double targetRPM;
+        private final double durationSec;
         private final Telemetry telemetry;
         private final long autoStartNanos;
+        private long startNanos = -1;
 
-        StartFeedingAction(Servo blocker, IntakeTransfer intakeTransfer,
-                           Shooter shooter, Telemetry telemetry, long autoStartNanos) {
+        FeedForDurationAction(Servo blocker, IntakeTransfer intakeTransfer,
+                              ShooterPSV shooter, double targetRPM, double durationSec,
+                              Telemetry telemetry, long autoStartNanos) {
             this.blocker = blocker;
             this.intakeTransfer = intakeTransfer;
             this.shooter = shooter;
+            this.targetRPM = targetRPM;
+            this.durationSec = durationSec;
             this.telemetry = telemetry;
             this.autoStartNanos = autoStartNanos;
         }
 
         @Override
         public boolean run(TelemetryPacket packet) {
-            double autoSec = (System.nanoTime() - autoStartNanos) / 1e9;
+            if (startNanos < 0) {
+                startNanos = System.nanoTime();
+            }
+            long now = System.nanoTime();
+            double elapsed = (now - startNanos) / 1e9;
+            double autoSec = (now - autoStartNanos) / 1e9;
+
             blocker.setPosition(BLOCKER_OPEN_POS);
             intakeTransfer.setPower(RobotConstants.IntakeTransferConstants.SPEED);
+            shooter.setMotorRPM(targetRPM);
 
-            telemetry.addData("[DBG] CurrentStep", "3_START_FEEDING");
+            telemetry.addData("[DBG] CurrentStep", "3_FEEDING");
             telemetry.addData("[DBG] AutoElapsedSec", "%.2fs", autoSec);
             telemetry.addData("[DBG] BlockerPosSet", "%.2f", BLOCKER_OPEN_POS);
             telemetry.addData("[DBG] IntakePowerSet", "%.2f", RobotConstants.IntakeTransferConstants.SPEED);
             shooter.display_telemetry(telemetry);
             telemetry.update();
-            return false;
+            return elapsed < durationSec;
         }
     }
 
@@ -220,12 +241,12 @@ public class WeakPathParkLeft extends LinearOpMode {
     private static class StopShootingAction implements Action {
         private final Servo blocker;
         private final IntakeTransfer intakeTransfer;
-        private final Shooter shooter;
+        private final ShooterPSV shooter;
         private final Telemetry telemetry;
         private final long autoStartNanos;
 
         StopShootingAction(Servo blocker, IntakeTransfer intakeTransfer,
-                           Shooter shooter, Telemetry telemetry, long autoStartNanos) {
+                           ShooterPSV shooter, Telemetry telemetry, long autoStartNanos) {
             this.blocker = blocker;
             this.intakeTransfer = intakeTransfer;
             this.shooter = shooter;
@@ -237,7 +258,7 @@ public class WeakPathParkLeft extends LinearOpMode {
         public boolean run(TelemetryPacket packet) {
             double autoSec = (System.nanoTime() - autoStartNanos) / 1e9;
             intakeTransfer.setPower(0.0);
-            shooter.setVelocity(0.0);
+            shooter.stopMotors();
             blocker.setPosition(BLOCKER_CLOSED_POS);
 
             telemetry.addData("[DBG] CurrentStep", "4_STOP_SHOOTING");
@@ -261,7 +282,7 @@ public class WeakPathParkLeft extends LinearOpMode {
         Pose2d initialPose = new Pose2d(START_X, START_Y, Math.toRadians(START_HEADING_DEG));
 
         MecanumDrive drive = new MecanumDrive(hardwareMap, initialPose);
-        Shooter shooter = new Shooter(hardwareMap);
+        ShooterPSV shooter = new ShooterPSV(hardwareMap);
         IntakeTransfer intakeTransfer = new IntakeTransfer(hardwareMap);
         Servo shooterBlocker = hardwareMap.get(Servo.class, "shooterBlocker");
 
@@ -306,9 +327,8 @@ public class WeakPathParkLeft extends LinearOpMode {
 
         // 1. Spin up shooter motor
         Action spinUpMotor = new SequentialAction(Arrays.<Action>asList(
-                new SpinUpShooterAction(shooter, SHOOTER_TARGET_VELOCITY, telemetry, autoStartNanos),
-                new DebugStepAction("1_SPIN_UP_SLEEP(" + SPIN_UP_SEC + "s)", telemetry, autoStartNanos),
-                new SleepAction(SPIN_UP_SEC)
+                new DebugStepAction("1_SPIN_UP_MOTOR(" + SPIN_UP_SEC + "s)", telemetry, autoStartNanos),
+                new SpinUpShooterAction(shooter, SHOOTER_TARGET_RPM, SPIN_UP_SEC, telemetry, autoStartNanos)
         ));
 
         // 2. Wait for AprilTags (15s timeout)
@@ -318,9 +338,10 @@ public class WeakPathParkLeft extends LinearOpMode {
 
         // 3. Shoot for 3s
         Action shootBalls = new SequentialAction(Arrays.<Action>asList(
-                new StartFeedingAction(shooterBlocker, intakeTransfer, shooter, telemetry, autoStartNanos),
-                new DebugStepAction("3_SHOOT_SLEEP(" + SHOOT_SEC + "s)", telemetry, autoStartNanos),
-                new SleepAction(SHOOT_SEC),
+                new DebugStepAction("3_SHOOT(" + SHOOT_SEC + "s)", telemetry, autoStartNanos),
+                new FeedForDurationAction(
+                        shooterBlocker, intakeTransfer, shooter, SHOOTER_TARGET_RPM, SHOOT_SEC, telemetry, autoStartNanos
+                ),
                 new StopShootingAction(shooterBlocker, intakeTransfer, shooter, telemetry, autoStartNanos)
         ));
 

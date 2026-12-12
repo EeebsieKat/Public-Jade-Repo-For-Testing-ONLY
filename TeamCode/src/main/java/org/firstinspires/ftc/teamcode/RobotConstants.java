@@ -87,4 +87,12 @@ public class RobotConstants {
         public static double NECTAR_VELOCITY = 0;
         public static boolean ENABLED = true;
     }
+
+    public static class PollenArmConstants {
+        public static double LEFT_UP =  0.1;
+        public static double RIGHT_UP = 0.1;
+        public static double LEFT_DOWN = 0.860;
+        public static double RIGHT_DOWN = 0.860;
+        public static double DOWN_RELAX_SEC = 0.6;
+    }
 }

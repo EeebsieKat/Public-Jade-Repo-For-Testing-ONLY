@@ -59,8 +59,8 @@ public class IntakeTransfer {
             isIntakeIntaking = true;
 
         } else if (reverseButton) {
-            intakePower = -RobotConstants.IntakeTransferConstants.SPEED * 0.5;
-            bottomTransferPower = -RobotConstants.IntakeTransferConstants.SPEED * 0.5;
+            intakePower = -RobotConstants.IntakeTransferConstants.SPEED ;
+            bottomTransferPower = -RobotConstants.IntakeTransferConstants.SPEED ;
             topTransferPower = -RobotConstants.IntakeTransferConstants.SERVO_RUNNING_POWER;
             isIntakeIntaking = false;
 
@@ -101,6 +101,14 @@ public class IntakeTransfer {
         intakeMotor.setPower(power);
         bottomTransferMotor.setPower(power);
         topTransferMotor.setPower(power > 0.0 ? RobotConstants.IntakeTransferConstants.SERVO_RUNNING_POWER : 0.0);
+        isIntakeIntaking = (power > 0.0);
+    }
+
+    /** Runs only the intake + bottom transfer (top transfer / shooter feed stays off). */
+    public void setIntakeOnlyPower(double power) {
+        intakeMotor.setPower(power);
+        bottomTransferMotor.setPower(power);
+        topTransferMotor.setPower(0.0);
         isIntakeIntaking = (power > 0.0);
     }
 }
