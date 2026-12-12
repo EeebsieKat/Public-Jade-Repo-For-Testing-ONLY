@@ -30,7 +30,7 @@ public class WeakPathParkRight extends LinearOpMode {
     public static double BLOCKER_OPEN_POS = 0.8;
 
     public static int REQUIRED_TAGS = RobotConstants.AutoConstants.REQUIRED_TAGS;
-    public static double TAG_WAIT_TIMEOUT_SEC = RobotConstants.AutoConstants.TAG_WAIT_TIMEOUT_SECONDS;
+    public static double TAG_WAIT_TIMEOUT_SEC = RobotConstants.AutoConstants.TAG_WAIT_TIMEOUT_SECONDS + 9.0;
     public static double SPIN_UP_SEC = RobotConstants.AutoConstants.SPIN_UP_SECONDS;
     public static double SHOOT_SEC = RobotConstants.AutoConstants.SHOOT_SECONDS;
 
