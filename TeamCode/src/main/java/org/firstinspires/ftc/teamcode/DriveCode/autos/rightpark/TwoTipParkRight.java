@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.DriveCode.autos;
+package org.firstinspires.ftc.teamcode.DriveCode.autos.rightpark;
 
 import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
@@ -22,16 +22,16 @@ import java.util.Arrays;
 import java.util.Locale;
 
 @Config
-@Autonomous(name = "Two Tip Park Left", group = "Left")
-public class TwoTipParkLeft extends LinearOpMode {
+@Autonomous(name = "Two Tip Park Right", group = "Right")
+public class TwoTipParkRight extends LinearOpMode {
     public static double SHOOTER_TARGET_RPM = RobotConstants.ShooterConstants.TARGET_VELOCITY;
     public static double BLOCKER_CLOSED_POS = 0.2;
     public static double BLOCKER_OPEN_POS = 0.8;
 
-    public static int REQUIRED_TAGS = 3;
-    public static double TAG_WAIT_TIMEOUT_SEC = 6.0;
-    public static double SPIN_UP_SEC = 1.5;
-    public static double SHOOT_SEC = 3.0;
+    public static int REQUIRED_TAGS = RobotConstants.AutoConstants.REQUIRED_TAGS;
+    public static double TAG_WAIT_TIMEOUT_SEC = RobotConstants.AutoConstants.TAG_WAIT_TIMEOUT_SECONDS;
+    public static double SPIN_UP_SEC = RobotConstants.AutoConstants.SPIN_UP_SECONDS;
+    public static double SHOOT_SEC = RobotConstants.AutoConstants.SHOOT_SECONDS;
 
     private static final double START_X = -60.0;
     private static final double START_Y = 12.0;
@@ -324,8 +324,7 @@ public class TwoTipParkLeft extends LinearOpMode {
         Pose2d rightBeforeParkPose = new Pose2d(SECOND_HIVE_X, SECOND_HIVE_Y + 28, Math.toRadians(180 + 30));
         Action goToParkAction = drive.actionBuilder(rightBeforeParkPose)
                 .turn(Math.toRadians(-30))
-                .strafeTo(new Vector2d(60 - 36, 60 - 12))
-                .strafeTo(new Vector2d(60 - 36, 60 + 8))
+                .strafeTo(new Vector2d(60 - 12, 60 + 8))
                 .build();
 
         telemetry.addData("[DBG] InitPose", String.format(Locale.US, "(%.1f, %.1f, %.1f deg)",

@@ -1,8 +1,10 @@
 package org.firstinspires.ftc.teamcode.DriveCode.subsystems.Flywheel;
 
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
+@Disabled
 @TeleOp
 public class kPTuner extends OpMode {
     Flywheel flywheel = Flywheel.getInstance();

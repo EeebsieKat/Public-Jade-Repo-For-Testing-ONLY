@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.DriveCode.autos;
+package org.firstinspires.ftc.teamcode.DriveCode.autos.leftpark;
 
 import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
@@ -14,6 +14,7 @@ import com.qualcomm.robotcore.hardware.Servo;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.DriveCode.hardware.IntakeTransfer;
 import org.firstinspires.ftc.teamcode.DriveCode.hardware.ShooterPSV;
+import org.firstinspires.ftc.teamcode.DriveCode.subsystems.LimelightTagReader;
 import org.firstinspires.ftc.teamcode.MecanumDrive;
 import org.firstinspires.ftc.teamcode.RobotConstants;
 
@@ -26,9 +27,15 @@ public class StrongPathParkLeft extends LinearOpMode {
     public static double BLOCKER_CLOSED_POS = 0.2;
     public static double BLOCKER_OPEN_POS = 0.8;
 
-    public static double SPIN_UP_SEC = 4.0;
-    public static double SHOOT_SEC = 5.0;
+    public static double SPIN_UP_SEC = RobotConstants.AutoConstants.SPIN_UP_SECONDS;
+    public static double SHOOT_SEC = RobotConstants.AutoConstants.SHOOT_SECONDS;
     public static double PRE_PARK_STRAFE_LEFT_IN = 12.0;
+
+    public static double TAG_LOST_WAIT_SEC = RobotConstants.AutoConstants.TAG_WAIT_TIMEOUT_SECONDS;
+    public static int MIN_VISIBLE_TAGS = RobotConstants.AutoConstants.REQUIRED_TAGS;
+    public static int TAG_LOST_DEBOUNCE_LOOPS = 3;
+
+    private static final String LIMELIGHT_PIPELINE = "awesome_sauce_apriltags";
 
     private static final double START_X = -60.0;
     private static final double START_Y = 12.0;
@@ -153,6 +160,84 @@ public class StrongPathParkLeft extends LinearOpMode {
         }
     }
 
+    /**
+     * Post-shoot wait for the strong side: continues while the AprilTags are visible
+     * and gives up early once we can't see them. Ends at whichever comes first:
+     * the tags staying invisible for TAG_LOST_DEBOUNCE_LOOPS consecutive loops, or
+     * TAG_LOST_WAIT_SEC (6 s) elapsing with the tags still in view.
+     * The debounce means a single dropped Limelight frame doesn't end the wait early.
+     */
+    private static class WaitForTagsLostAction implements Action {
+        private final LimelightTagReader tagReader;
+        private final Telemetry telemetry;
+        private final double maxWaitSec;
+        private final int minVisibleTags;
+        private final int debounceLoops;
+
+        private long startNanos = -1;
+        private int loopCount = 0;
+        private int consecutiveBlindLoops = 0;
+        private boolean everSawTags = false;
+        private String lastExitReason = "NOT_STARTED";
+
+        WaitForTagsLostAction(LimelightTagReader tagReader, Telemetry telemetry,
+                              double maxWaitSec, int minVisibleTags, int debounceLoops) {
+            this.tagReader = tagReader;
+            this.telemetry = telemetry;
+            this.maxWaitSec = maxWaitSec;
+            this.minVisibleTags = Math.max(1, minVisibleTags);
+            this.debounceLoops = Math.max(1, debounceLoops);
+        }
+
+        @Override
+        public boolean run(TelemetryPacket packet) {
+            loopCount++;
+            if (startNanos < 0) {
+                startNanos = System.nanoTime();
+            }
+            double elapsed = (System.nanoTime() - startNanos) / 1e9;
+
+            int visibleTags = tagReader.getVisibleTagCount();
+            boolean tagsVisible = visibleTags >= minVisibleTags;
+            if (tagsVisible) {
+                everSawTags = true;
+                consecutiveBlindLoops = 0;
+            } else {
+                consecutiveBlindLoops++;
+            }
+
+            boolean timedOut = elapsed >= maxWaitSec;
+            boolean tagsLost = consecutiveBlindLoops >= debounceLoops;
+            boolean keepRunning = !timedOut && !tagsLost;
+
+            if (timedOut && tagsLost) {
+                lastExitReason = "MAX_WAIT_AND_TAGS_LOST";
+            } else if (timedOut) {
+                lastExitReason = "MAX_WAIT_ELAPSED_TAGS_STILL_VISIBLE";
+            } else if (tagsLost) {
+                lastExitReason = everSawTags ? "TAGS_LOST_EARLY" : "NEVER_SAW_TAGS";
+            } else {
+                lastExitReason = "WAITING";
+            }
+
+            telemetry.addData("[DBG] CurrentStep", "2_WAIT_FOR_TAGS_LOST");
+            telemetry.addData("[DBG] WaitLoops", loopCount);
+            telemetry.addData("[DBG] VisibleTags", visibleTags);
+            telemetry.addData("[DBG] MinVisibleTags", minVisibleTags);
+            telemetry.addData("[DBG] ConsecutiveBlindLoops", "%d / %d",
+                    consecutiveBlindLoops, debounceLoops);
+            telemetry.addData("[DBG] EverSawTags", everSawTags);
+            telemetry.addData("Tag-lost wait", "%.2fs / %.2fs (tags: %d, blind: %d/%d)",
+                    elapsed, maxWaitSec, visibleTags, consecutiveBlindLoops, debounceLoops);
+            telemetry.addData("ExitReason", "%s (elapsed=%.2fs, loop=%d)",
+                    lastExitReason, elapsed, loopCount);
+            tagReader.addTelemetry(telemetry);
+            telemetry.update();
+
+            return keepRunning;
+        }
+    }
+
     @Override
     public void runOpMode() {
         Pose2d initialPose = new Pose2d(START_X, START_Y, Math.toRadians(START_HEADING_DEG));
@@ -162,12 +247,21 @@ public class StrongPathParkLeft extends LinearOpMode {
         IntakeTransfer intakeTransfer = new IntakeTransfer(hardwareMap);
         Servo shooterBlocker = hardwareMap.get(Servo.class, "shooterBlocker");
 
+        LimelightTagReader tagReader = new LimelightTagReader(hardwareMap, LIMELIGHT_PIPELINE);
+        tagReader.start();
+
         Action shootAction = new SequentialAction(Arrays.<Action>asList(
                 new RunShooterForDurationAction(shooter, SHOOTER_TARGET_RPM, SPIN_UP_SEC, telemetry),
                 new FeedForDurationAction(shooterBlocker, intakeTransfer, shooter,
                         SHOOTER_TARGET_RPM, SHOOT_SEC, telemetry),
                 new StopShootingAction(shooterBlocker, intakeTransfer, shooter, telemetry)
         ));
+
+        // After shooting: hold position while the tags are visible, up to 6 s,
+        // and continue to park as soon as we can't see them (debounced).
+        Action waitAfterShoot = new WaitForTagsLostAction(
+                tagReader, telemetry, TAG_LOST_WAIT_SEC, MIN_VISIBLE_TAGS, TAG_LOST_DEBOUNCE_LOOPS
+        );
 
         Pose2d poseAfterShoot = initialPose;
 
@@ -187,15 +281,20 @@ public class StrongPathParkLeft extends LinearOpMode {
 
         Action fullAuto = new SequentialAction(Arrays.<Action>asList(
                 shootAction,
+                waitAfterShoot,
                 parkWithOuttake
         ));
 
         shooter.display_telemetry(telemetry);
+        tagReader.addTelemetry(telemetry);
         telemetry.update();
 
         waitForStart();
 
-        if (isStopRequested()) return;
+        if (isStopRequested()) {
+            tagReader.stop();
+            return;
+        }
 
         shooterBlocker.setPosition(BLOCKER_CLOSED_POS);
 
@@ -205,6 +304,9 @@ public class StrongPathParkLeft extends LinearOpMode {
         intakeTransfer.setPower(0.0);
 
         shooter.display_telemetry(telemetry);
+        tagReader.addTelemetry(telemetry);
         telemetry.update();
+
+        tagReader.stop();
     }
 }

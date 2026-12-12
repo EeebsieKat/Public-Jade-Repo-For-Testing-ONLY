@@ -95,4 +95,11 @@ public class RobotConstants {
         public static double RIGHT_DOWN = 0.860;
         public static double DOWN_RELAX_SEC = 0.6;
     }
+
+    public static class AutoConstants {
+        public static double SPIN_UP_SECONDS = 1.5;
+        public static double SHOOT_SECONDS = 3.0;
+        public static double TAG_WAIT_TIMEOUT_SECONDS = 6.0;
+        public static int REQUIRED_TAGS = 3;
+    }
 }

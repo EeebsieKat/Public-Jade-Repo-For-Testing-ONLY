@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.DriveCode.autos;
+package org.firstinspires.ftc.teamcode.DriveCode.autos.leftpark;
 
 import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
@@ -29,10 +29,10 @@ public class WeakPathParkLeft extends LinearOpMode {
     public static double BLOCKER_CLOSED_POS = 0.2;
     public static double BLOCKER_OPEN_POS = 0.8;
 
-    public static int REQUIRED_TAGS = 3;
-    public static double TAG_WAIT_TIMEOUT_SEC = 15.0;
-    public static double SPIN_UP_SEC = 1.5;
-    public static double SHOOT_SEC = 3.0;
+    public static int REQUIRED_TAGS = RobotConstants.AutoConstants.REQUIRED_TAGS;
+    public static double TAG_WAIT_TIMEOUT_SEC = RobotConstants.AutoConstants.TAG_WAIT_TIMEOUT_SECONDS;
+    public static double SPIN_UP_SEC = RobotConstants.AutoConstants.SPIN_UP_SECONDS;
+    public static double SHOOT_SEC = RobotConstants.AutoConstants.SHOOT_SECONDS;
 
     // --- Path constants (degrees, inches) ---
     private static final double START_X = 62.0;
@@ -353,7 +353,7 @@ public class WeakPathParkLeft extends LinearOpMode {
                         .turn(Math.toRadians(FIRST_TURN_DEG))
                         .strafeTo(new Vector2d(xFinal, yFinal))
                         .turn(Math.toRadians(PARK_TURN_DEG))
-                        .strafeTo(new Vector2d(xFinal + PARK_DX, yFinal + PARK_DY))
+                        .strafeTo(new Vector2d(xFinal + PARK_DX - 2, yFinal + PARK_DY))
                         .build()
         ));
 
