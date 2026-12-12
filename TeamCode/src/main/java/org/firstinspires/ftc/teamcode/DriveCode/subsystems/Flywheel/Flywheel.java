@@ -5,13 +5,27 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 public class Flywheel {
+    // Shared instance accessible across classes
+    private static Flywheel instance;
+
     private DcMotorEx motor1;
 
     private double encoderCPM = 28;
 
-    private double kS = 0.16, kV = 0.000488, kP = 0.0009;
+    public double kS = 0.087, kV = 0.000131, kP = 0.0022;
 
-    private double gearRatio = 3;
+    private double gearRatio = 1;
+
+    // Private constructor prevents accidental duplicate instances
+    private Flywheel() {}
+
+    // Access point for the shared Flywheel instance
+    public static synchronized Flywheel getInstance() {
+        if (instance == null) {
+            instance = new Flywheel();
+        }
+        return instance;
+    }
 
     public void init(HardwareMap hardware) {
         motor1 = hardware.get(DcMotorEx.class, "shooter");

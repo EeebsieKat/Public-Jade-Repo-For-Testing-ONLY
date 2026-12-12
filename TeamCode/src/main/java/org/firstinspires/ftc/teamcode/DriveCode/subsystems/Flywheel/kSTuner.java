@@ -5,9 +5,9 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
 @TeleOp
 public class kSTuner extends OpMode {
-    Flywheel flywheel = new Flywheel();
+    Flywheel flywheel = Flywheel.getInstance();
 
-    public static double kS = 0;
+    public double kS = 0;
 
     double[] increments = {
             0.000001,

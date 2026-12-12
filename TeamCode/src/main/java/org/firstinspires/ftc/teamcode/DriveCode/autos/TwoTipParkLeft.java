@@ -132,10 +132,8 @@ public class TwoTipParkLeft extends LinearOpMode {
 
         shooterBlocker.setPosition(BLOCKER_CLOSED_POS);
 
-        // 1. Run the full shoot sequence and wait until it finishes
         Actions.runBlocking(shootAction);
 
-        // 2. Run the initial strafe and wait until it finishes
         Actions.runBlocking(preParkStrafeAction);
 
         // Add next Actions here and call Actions.runBlocking(...) on each
