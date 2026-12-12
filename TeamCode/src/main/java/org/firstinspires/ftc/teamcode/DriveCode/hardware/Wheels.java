@@ -105,6 +105,13 @@ public class Wheels {
         driveRaw(0, 0, 0, 0);
     }
 
+    public boolean isDriving() {
+        return Math.abs(FLMotor.getPower()) > 0.01 ||
+                Math.abs(FRMotor.getPower()) > 0.01 ||
+                Math.abs(BLMotor.getPower()) > 0.01 ||
+                Math.abs(BRMotor.getPower()) > 0.01;
+    }
+
     public void setMode(DcMotor.RunMode mode) {
         FLMotor.setMode(mode);
         FRMotor.setMode(mode);

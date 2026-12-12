@@ -66,7 +66,7 @@ public class teleopMain extends LinearOpMode {
 
             wheels.TeleOP_Drive(gamepad1);
             if (!isReverseIntakeActive) {
-                intakeTransfer.update(gamepad2);
+                intakeTransfer.update(gamepad2, wheels.isDriving());
             }
             shooter.update(gamepad2);
             // liftarmThing.update(gamepad2);

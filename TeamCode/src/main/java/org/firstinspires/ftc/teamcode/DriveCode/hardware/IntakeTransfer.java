@@ -43,7 +43,7 @@ public class IntakeTransfer {
         topTransferMotor.setPower(0.0);
     }
 
-    public void update(Gamepad gamepad) {
+    public void update(Gamepad gamepad, boolean IsDriving) { //IsDriving == true when driving
         boolean intakeButton = gamepad.a;
         boolean shootButton = gamepad.y;
         boolean reverseButton = gamepad.options || gamepad.right_bumper;
@@ -57,16 +57,23 @@ public class IntakeTransfer {
             bottomTransferPower = RobotConstants.IntakeTransferConstants.SPEED;
             topTransferPower = RobotConstants.IntakeTransferConstants.SERVO_RUNNING_POWER;
             isIntakeIntaking = true;
-        } else if (intakeButton) {
-            intakePower = RobotConstants.IntakeTransferConstants.SPEED;
-            bottomTransferPower = RobotConstants.IntakeTransferConstants.SPEED;
-            topTransferPower = 0.0;
-            isIntakeIntaking = true;
+
         } else if (reverseButton) {
             intakePower = -RobotConstants.IntakeTransferConstants.SPEED * 0.5;
             bottomTransferPower = -RobotConstants.IntakeTransferConstants.SPEED * 0.5;
             topTransferPower = -RobotConstants.IntakeTransferConstants.SERVO_RUNNING_POWER;
             isIntakeIntaking = false;
+
+        } else if (intakeButton) {
+            intakePower = RobotConstants.IntakeTransferConstants.SPEED;
+            bottomTransferPower = RobotConstants.IntakeTransferConstants.SPEED;
+            topTransferPower = 0.0;
+            isIntakeIntaking = true;
+
+        } else if (IsDriving) {
+            intakePower = -RobotConstants.IntakeTransferConstants.SPEED * 0.25;
+            isIntakeIntaking = false;
+
         } else {
             intakePower = 0.0;
             bottomTransferPower = 0.0;
