@@ -370,6 +370,9 @@ public class WeakPathParkLeft extends LinearOpMode {
 
         Actions.runBlocking(fullAuto);
 
+        intakeTransfer.setPower(0.0);
+        shooter.stopMotors();
+
         double totalAutoSec = (System.nanoTime() - autoStartNanos) / 1e9;
         telemetry.addData("[DBG] CurrentStep", "6_DONE");
         telemetry.addData("[DBG] TotalAutoDurationSec", "%.2fs", totalAutoSec);

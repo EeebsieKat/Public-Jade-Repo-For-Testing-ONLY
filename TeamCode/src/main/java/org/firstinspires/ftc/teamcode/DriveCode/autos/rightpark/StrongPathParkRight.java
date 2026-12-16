@@ -202,6 +202,9 @@ public class StrongPathParkRight extends LinearOpMode {
 
         Actions.runBlocking(fullAuto);
 
+        intakeTransfer.setPower(0.0);
+        shooter.stopMotors();
+
         // Safety: make sure the intake is off no matter how the auto ended.
         intakeTransfer.setPower(0.0);
 

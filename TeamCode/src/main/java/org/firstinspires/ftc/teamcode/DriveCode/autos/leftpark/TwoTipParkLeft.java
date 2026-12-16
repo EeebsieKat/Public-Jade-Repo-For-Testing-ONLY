@@ -306,7 +306,7 @@ public class TwoTipParkLeft extends LinearOpMode {
 
         // 180 degree spin to garden
         Action preParkAction = drive.actionBuilder(initialPose)
-                .splineTo(new Vector2d(MID_X, MID_Y + 23), Math.toRadians(180.0))
+                .splineTo(new Vector2d(MID_X, MID_Y + 21), Math.toRadians(188.0))
                 .stopAndAdd(new StartIntakeAction(intakeTransfer, telemetry))
                 .strafeTo(new Vector2d(FINAL_X, FINAL_Y + 9))
                 .waitSeconds(2)
@@ -324,8 +324,8 @@ public class TwoTipParkLeft extends LinearOpMode {
         Pose2d rightBeforeParkPose = new Pose2d(SECOND_HIVE_X, SECOND_HIVE_Y + 28, Math.toRadians(180 + 30));
         Action goToParkAction = drive.actionBuilder(rightBeforeParkPose)
                 .turn(Math.toRadians(-30))
-                .strafeTo(new Vector2d(60 - 36, 60 - 12))
-                .strafeTo(new Vector2d(60 - 36, 60 + 8))
+                //.strafeTo(new Vector2d(60 - 36, 60 - 12))
+                .strafeTo(new Vector2d(60 - 36, 60 + 7))
                 .build();
 
         telemetry.addData("[DBG] InitPose", String.format(Locale.US, "(%.1f, %.1f, %.1f deg)",
@@ -400,6 +400,9 @@ public class TwoTipParkLeft extends LinearOpMode {
         telemetry.update();
 
         Actions.runBlocking(fullAuto);
+
+        intakeTransfer.setPower(0.0);
+        shooter.stopMotors();
 
         double totalAutoSec = (System.nanoTime() - autoStartNanos) / 1e9;
         telemetry.addData("[DBG] CurrentStep", "6_DONE");

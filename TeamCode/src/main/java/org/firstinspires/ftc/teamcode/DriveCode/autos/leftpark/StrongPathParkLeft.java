@@ -300,8 +300,8 @@ public class StrongPathParkLeft extends LinearOpMode {
 
         Actions.runBlocking(fullAuto);
 
-        // Safety: make sure the intake is off no matter how the auto ended.
         intakeTransfer.setPower(0.0);
+        shooter.stopMotors();
 
         shooter.display_telemetry(telemetry);
         tagReader.addTelemetry(telemetry);

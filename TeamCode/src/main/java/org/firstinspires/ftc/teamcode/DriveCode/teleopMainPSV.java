@@ -42,6 +42,10 @@ public class teleopMainPSV extends LinearOpMode {
         telemetry.addData("Status", "Initialized");
         telemetry.update();
 
+        wheels.stop();
+        intakeTransfer.setPower(0.0);
+        shooter.stopMotors();
+
         waitForStart();
 
         // Initialize lights to locked
