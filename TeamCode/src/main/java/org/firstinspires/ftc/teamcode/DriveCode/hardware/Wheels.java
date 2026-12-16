@@ -119,6 +119,12 @@ public class Wheels {
         BRMotor.setMode(mode);
     }
 
+    public MecanumDrive getDrive() { return drive; }
+
+    public Pose2d getPose() { return drive.localizer.getPose(); }
+
+    public void setPose(Pose2d pose) { drive.localizer.setPose(pose); }
+
     public void display_telemetry(Telemetry telemetry) {
         telemetry.addData("Localizer", drive.localizer.getClass().getSimpleName());
         telemetry.addData("FrontLeftPower", FLMotor.getPower());
