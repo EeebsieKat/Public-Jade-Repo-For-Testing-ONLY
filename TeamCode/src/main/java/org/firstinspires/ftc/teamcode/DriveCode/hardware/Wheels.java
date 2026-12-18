@@ -89,6 +89,14 @@ public class Wheels {
         return Math.max(-cap, Math.min(cap, value));
     }
 
+    void setSafePower(DcMotor motor, double targetPower){
+        final double SLEW_RATE = 0.2;
+        double currentPower = motor.getPower();
+        double desiredChange = targetPower - currentPower;
+        double limitedChange = Math.max(-SLEW_RATE, Math.min(desiredChange, SLEW_RATE));
+        motor.setPower(currentPower += limitedChange);
+    }
+
     private void writePowers(double fl, double fr, double bl, double br) {
         FLMotor.setPower(fl);
         FRMotor.setPower(fr);
