@@ -6,10 +6,11 @@ import com.acmerobotics.roadrunner.Pose2d;
 @Config
 public final class FieldModel {
     // Tune these live from FTC Dashboard. Verify signs against the field overlay first.
-    public static double q1X = 48,  q1Y = 48,  q1HeadingDeg = 45;    // +x, +y
-    public static double q2X = -48, q2Y = 48,  q2HeadingDeg = 135;   // -x, +y
-    public static double q3X = -48, q3Y = -48, q3HeadingDeg = -135;  // -x, -y
-    public static double q4X = 48,  q4Y = -48, q4HeadingDeg = -45;   // +x, -y
+    // Headings point INWARD (toward field center) instead of outward.
+    public static double q1X = 48,  q1Y = 48,  q1HeadingDeg = -135;   // +x, +y: faces center
+    public static double q2X = -48, q2Y = 48,  q2HeadingDeg = -45;    // -x, +y: faces center
+    public static double q3X = -48, q3Y = -48, q3HeadingDeg = 45;      // -x, -y: faces center
+    public static double q4X = 48,  q4Y = -48,  q4HeadingDeg = 135;     // +x, -y: faces center
 
     public static int quadrantOf(Pose2d pose) {
         if (pose.position.x >= 0) return pose.position.y >= 0 ? 1 : 4;
