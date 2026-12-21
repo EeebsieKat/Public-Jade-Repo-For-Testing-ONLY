@@ -6,48 +6,56 @@ import com.qualcomm.robotcore.hardware.Gamepad;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.DriveCode.hardware.Wheels;
-import org.firstinspires.ftc.teamcode.FieldModel;
 
 @Config
 public class FieldAlign {
 
     // ---- Gains & tolerances: tune these live in FTC Dashboard ----
-    public static double DRIVE_GAIN      = 0.06;  // motor power per inch of field error (DRIVE)
-    public static double MAX_TRANSLATE   = 0.45;  // cap on translational power (DRIVE)
-    public static double TURN_GAIN       = 0.010; // power per degree of heading error
-    public static double MAX_TURN        = 0.35;  // cap on rotational power
-    public static double HOLD_GAIN       = 0.05;  // power per inch of position error (FINE)
-    public static double MAX_HOLD        = 0.25;  // cap on hold power (FINE)
-    public static double POS_TOL_IN      = 2.0;   // "arrived" translation tolerance
-    public static double HEADING_TOL_DEG = 3.0;   // "arrived" heading tolerance (odometry phase)
-    public static double AIM_GAIN        = 0.012; // power per degree of limelight tx
-    public static double AIM_OFFSET_DEG  = 0.0;   // camera-vs-shooter boresight offset
-    public static double AIM_TOL_DEG     = 1.0;   // fine-aim tolerance on tx
-    public static double AIM_SETTLE_SEC  = 0.3;   // must hold aim this long before DONE
-    public static double STICK_OVERRIDE  = 0.15;  // driver stick magnitude that cancels align
+    public static double TURN_GAIN = 0.010; // power per degree of heading error
+    public static double MAX_TURN = 0.35;  // cap on rotational power
+    public static double MIN_TURN = 0.06;  // floor: min power that actually moves the bot
+    public static double HEADING_TOL_DEG = 3.0;   // "facing center" tolerance -> hand off to limelight
+    public static double AIM_GAIN = 0.012; // power per degree of limelight tx
+    public static double AIM_OFFSET_DEG = 0.0;   // camera-vs-shooter boresight offset
+    public static double AIM_TOL_DEG = 1.0;   // fine-aim tolerance on tx
+    public static double AIM_SETTLE_SEC = 0.3;   // must hold aim this long before DONE
+    public static double STICK_OVERRIDE = 0.15;  // driver stick magnitude that cancels align
 
-    public enum Phase { OFF, DRIVE, FINE, DONE }
+    public enum Phase { OFF, TURN, LIMELIGHT, DONE }
 
     private Phase phase = Phase.OFF;
-    private Pose2d target = null;
+    private double centerHeadingRad = 0;   // heading that points at field center
     private final ElapsedTime settleTimer = new ElapsedTime();
     private boolean rumbled = false;
 
     // telemetry state
-    private double lastDistIn = 0;
     private double lastHeadingErrDeg = 0;
     private Double lastTx = null;
 
     public boolean isActive() { return phase != Phase.OFF; }
     public Phase getPhase()   { return phase; }
-    public Pose2d getTarget(){ return target; }
+    public double getCenterHeadingDeg() { return Math.toDegrees(centerHeadingRad); }
 
-    /** Call on your align button press (edge-detected). Uses the current odometry pose. */
+    /**
+     * Call on your align button press (edge-detected).
+     * Computes the heading that points from the bot's current position
+     * toward the field center (0,0) and starts spinning toward it.
+     */
     public void requestAlign(Wheels wheels) {
         Pose2d pose = wheels.getPose();
-        int quadrant = FieldModel.quadrantOf(pose);
-        target = FieldModel.targetForQuadrant(quadrant);
-        phase = Phase.DRIVE;
+
+        // If we're basically at the center already, "facing outward" is
+        // meaningless - just keep the current heading and go straight to
+        // limelight aiming.
+        if (Math.hypot(pose.position.x, pose.position.y) < 6.0) {
+            centerHeadingRad = pose.heading.toDouble();
+        } else {
+            // Outward: direction from field center THROUGH the bot.
+            // (Was: Math.atan2(-pose.position.y, -pose.position.x) for inward.)
+            centerHeadingRad = Math.atan2(pose.position.y, pose.position.x);
+        }
+
+        phase = Phase.TURN;
         settleTimer.reset();
         rumbled = false;
     }
@@ -56,8 +64,7 @@ public class FieldAlign {
 
     /**
      * Call once per loop while isActive(), INSTEAD of wheels.TeleOP_Drive(pad).
-     * Writes motor powers through wheels.driveRaw() using the same mixer formula,
-     * so the strafe-compensation filter in Wheels is not fighting the controller.
+     * Rotation only - writes turn power through wheels.driveRaw().
      * Any driver stick movement beyond STICK_OVERRIDE cancels instantly.
      */
     public void update(Gamepad pad, Wheels wheels, LimelightTagReader tagReader) {
@@ -77,63 +84,56 @@ public class FieldAlign {
         wheels.getDrive().updatePoseEstimate();
         Pose2d pose = wheels.getPose();
 
-        double ex = target.position.x - pose.position.x;
-        double ey = target.position.y - pose.position.y;
-        double headingErrDeg = Math.toDegrees(target.heading.minus(pose.heading));
+        double headingErrDeg = normDeg(Math.toDegrees(
+                centerHeadingRad - pose.heading.toDouble()));
         Double tx = tagReader.getBestTx(); // degrees; + = tag right of crosshair
 
-        double fwd, right, turn;
-        if (phase == Phase.DRIVE) {
-            // Field-frame velocity command, rotated into the robot frame.
-            double vx = limit(DRIVE_GAIN * ex, MAX_TRANSLATE);
-            double vy = limit(DRIVE_GAIN * ey, MAX_TRANSLATE);
-            double h = pose.heading.toDouble();
-            fwd   =  Math.cos(h) * vx + Math.sin(h) * vy;
-            right =  Math.sin(h) * vx - Math.cos(h) * vy;      // RR +y is LEFT, mixer 'right' is +
-            turn  = -limit(TURN_GAIN * headingErrDeg, MAX_TURN); // mixer turn+ = clockwise
-
-            if (Math.hypot(ex, ey) <= POS_TOL_IN
-                    && Math.abs(headingErrDeg) <= HEADING_TOL_DEG) {
-                phase = Phase.FINE;
+        double turn;
+        if (phase == Phase.TURN) {
+            // Spin in place to face the middle of the field.
+            if (Math.abs(headingErrDeg) <= HEADING_TOL_DEG) {
+                phase = Phase.LIMELIGHT;
                 settleTimer.reset();
+                turn = 0.0;
+            } else {
+                // mixer turn+ = clockwise, heading is CCW-positive
+                turn = -withFloor(TURN_GAIN * headingErrDeg, headingErrDeg, HEADING_TOL_DEG);
             }
         } else {
-            // FINE / DONE: the limelight owns heading, odometry holds position.
-            double vx = limit(HOLD_GAIN * ex, MAX_HOLD);
-            double vy = limit(HOLD_GAIN * ey, MAX_HOLD);
-            double h = pose.heading.toDouble();
-            fwd   =  Math.cos(h) * vx + Math.sin(h) * vy;
-            right =  Math.sin(h) * vx - Math.cos(h) * vy;
-
+            // LIMELIGHT / DONE: the camera owns heading.
             if (tx != null) {
                 double aimErr = tx + AIM_OFFSET_DEG;
-                turn = limit(AIM_GAIN * aimErr, MAX_TURN); // tag right of crosshair -> rotate CW
                 if (Math.abs(aimErr) <= AIM_TOL_DEG) {
+                    turn = 0.0; // don't fight the camera while settled
                     if (settleTimer.seconds() >= AIM_SETTLE_SEC) {
-                        if (phase == Phase.FINE) phase = Phase.DONE;
+                        if (phase == Phase.LIMELIGHT) phase = Phase.DONE;
                         if (!rumbled) { rumbled = true; pad.rumble(250); }
                     }
                 } else {
                     settleTimer.reset();
+                    // tag right of crosshair -> rotate CW
+                    turn = withFloor(AIM_GAIN * aimErr, aimErr, AIM_TOL_DEG);
                 }
             } else {
-                // No tag in view right now: fall back to odometry heading hold.
-                turn = -limit(TURN_GAIN * headingErrDeg, MAX_TURN);
+                // No tag in view right now: hold the center-facing heading.
+                if (Math.abs(headingErrDeg) <= HEADING_TOL_DEG) {
+                    turn = 0.0;
+                } else {
+                    turn = -withFloor(TURN_GAIN * headingErrDeg, headingErrDeg, HEADING_TOL_DEG);
+                }
             }
         }
 
-        // Same mixer as Wheels.TeleOP_Drive.
-        double fl = fwd + turn + right;
-        double fr = fwd - turn - right;
-        double bl = fwd + turn - right;
-        double br = fwd - turn + right;
-        double peak = Math.max(
-                Math.max(Math.abs(fl), Math.abs(fr)),
+        // Rotation only: fwd = right = 0. Pure spin.
+        double fl =  turn;
+        double fr = -turn;
+        double bl =  turn;
+        double br = -turn;
+        double peak = Math.max(Math.max(Math.abs(fl), Math.abs(fr)),
                 Math.max(Math.abs(bl), Math.abs(br)));
         double scale = 1.0 / Math.max(1.0, peak);
         wheels.driveRaw(fl * scale, fr * scale, bl * scale, br * scale);
 
-        lastDistIn = Math.hypot(ex, ey);
         lastHeadingErrDeg = headingErrDeg;
         lastTx = tx;
     }
@@ -141,13 +141,23 @@ public class FieldAlign {
     public void addTelemetry(Telemetry t) {
         if (phase == Phase.OFF) return;
         t.addData("Align phase", phase);
-        if (target != null) {
-            t.addData("Align target", "%.1f, %.1f in @ %.1f deg",
-                    target.position.x, target.position.y, Math.toDegrees(target.heading.toDouble()));
-        }
-        t.addData("Align dist", "%.1f in", lastDistIn);
+        t.addData("Face-center hdg", "%.1f deg", getCenterHeadingDeg());
         t.addData("Align hdg err", "%.1f deg", lastHeadingErrDeg);
         t.addData("Align tx", lastTx == null ? "none" : String.format("%.1f deg", lastTx));
+    }
+
+    /**
+     * P control with a power floor. A pure P controller gets too weak to
+     * overcome static friction as it closes on the tolerance - without a
+     * floor the bot stalls a few degrees out and never finishes.
+     * Inside the tolerance the output is exactly 0 (settled).
+     */
+    private double withFloor(double raw, double errDeg, double tolDeg) {
+        double capped = limit(raw, MAX_TURN);
+        if (Math.abs(capped) < MIN_TURN) {
+            return Math.signum(errDeg) * MIN_TURN * (Math.signum(raw) == Math.signum(errDeg) ? 1 : -1);
+        }
+        return capped;
     }
 
     private static double deadband(double v) {
