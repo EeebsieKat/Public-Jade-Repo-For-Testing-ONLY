@@ -17,6 +17,12 @@ import java.util.Set;
 
 @Config
 public class LimelightTagReader {
+
+    // The camera must be set to pipeline 9 (BioBuzz_Tags) in the Limelight
+    // web interface. We never switch pipelines from code; we only REJECT
+    // frames that aren't from pipeline 9 (stale/wrong-pipeline cache).
+    public static final int PIPELINE = 9;
+
     public enum Alignment {
         NO_TARGET_OR_BAD, // red
         MARGINAL,         // yellow
@@ -28,7 +34,7 @@ public class LimelightTagReader {
 
     public LimelightTagReader(HardwareMap hardware, String deviceName) {
         limelight = hardware.get(Limelight3A.class, deviceName);
-        limelight.pipelineSwitch(0);
+        // No pipelineSwitch() here. The camera stays on pipeline 9 forever.
     }
 
     public void start() {
@@ -49,8 +55,8 @@ public class LimelightTagReader {
             return Collections.emptyList();
         }
 
-        // Reject stale cached frames (> 250ms old) or wrong pipeline frames
-        if (result.getStaleness() > 250 || result.getPipelineIndex() != 0) {
+        // Reject stale cached frames (> 250ms old) or non-pipeline-9 frames
+        if (result.getStaleness() > 250 || result.getPipelineIndex() != PIPELINE) {
             return Collections.emptyList();
         }
 
@@ -95,7 +101,6 @@ public class LimelightTagReader {
     }
 
     // NOTE: behavior unchanged from the original (count-based only).
-    // CLOSED and the *_TX_DEG constants are still unused here.
     public Alignment getAlignment() {
         int count = getVisibleTagCount();
 
@@ -144,6 +149,7 @@ public class LimelightTagReader {
 
     public void addFiducialDetailsTelemetry(Telemetry telemetry) {
         LLResult result = limelight.getLatestResult();
+
         if (result == null) {
             telemetry.addData("[LL Fiducials]", "LLResult is null");
             return;
