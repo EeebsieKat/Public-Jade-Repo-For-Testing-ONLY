@@ -20,8 +20,8 @@ import org.firstinspires.ftc.teamcode.RobotConstants;
 public class teleopMainPSV extends LinearOpMode {
     public static boolean SET_START_POSE = true;
     public static double START_X_IN = -62;
-    public static double START_Y_IN = -62;
-    public static double START_HEADING_DEG = 90;
+    public static double START_Y_IN = 62;
+    public static double START_HEADING_DEG = -90;
 
     Wheels wheels;
     IntakeTransfer intakeTransfer;
